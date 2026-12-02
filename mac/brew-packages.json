@@ -59,7 +59,6 @@
         {
           "name": "cmux",
           "description": "Ghostty-based terminal for AI coding agents",
-          "tap": "manaflow-ai/cmux",
           "configs": [
             {
               "source": "cmux/cmux.json",

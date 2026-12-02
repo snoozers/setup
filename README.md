@@ -175,14 +175,13 @@ brew-packages.json は以下の構造になっています：
 }
 ```
 
-**tap・設定ファイルの指定（Formula・Cask 共通、省略可能）:**
+**設定ファイルの指定（Formula・Cask 共通、省略可能）:**
 
 ```json
 {
   "name": "cmux",
   "description": "Ghostty-based terminal for AI coding agents",
-  "tap": "manaflow-ai/cmux",  // 公式以外のリポジトリにあるパッケージ。インストール前に brew tap する
-  "configs": [                // インストール後に配置する設定ファイル
+  "configs": [  // インストール後に配置する設定ファイル
     {
       "source": "cmux/cmux.json",           // mac/ からの相対パス
       "target": "~/.config/cmux/cmux.json"  // リンク先（~ 可）

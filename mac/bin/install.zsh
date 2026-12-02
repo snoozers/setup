@@ -185,26 +185,6 @@ link_package_configs() {
     done
 }
 
-# tap が必要なパッケージの場合、未登録なら brew tap する
-# 引数: tap名（空なら何もしない）
-# 戻り値: 0=成功, 1=失敗
-ensure_tap() {
-    local tap=$1
-    [ -z "$tap" ] && return 0
-    brew tap | grep -q "^${tap}\$" && return 0
-
-    start "[brew tap] $tap"
-    if [ "$DRY_RUN" = true ]; then
-        echo "[DRY-RUN] Would run: brew tap $tap"
-        e_process_done "[brew tap] $tap"
-        return 0
-    fi
-    brew tap "$tap" > /dev/null 2>&1
-    local exit_code=$?
-    finish $exit_code "[brew tap] $tap"
-    return $exit_code
-}
-
 # Homebrew Formulaのインストール
 # brew-packages.jsonからformulaパッケージを読み込み、選択されているものをインストール
 install_formula() {
@@ -228,7 +208,6 @@ install_formula() {
 
     jq -c '.formula.packages[]' "$PACKAGES_JSON" | while read -r item; do
         local pkg=$(echo "$item" | jq -r '.name')
-        local tap=$(echo "$item" | jq -r '.tap // empty')
 
         # パッケージが選択されているかチェック
         if ! is_package_selected "formula" "$pkg"; then
@@ -236,16 +215,14 @@ install_formula() {
             continue
         fi
 
-        ensure_tap "$tap" || continue
-
         start "[brew] $pkg"
         if [ "$DRY_RUN" = true ]; then
-            echo "[DRY-RUN] Would install: ${tap:+$tap/}$pkg"
+            echo "[DRY-RUN] Would install: $pkg"
             e_process_done "[brew] $pkg"
             ((SUCCESS_COUNT++))
         else
             if ! brew list --formula | grep -q "^${pkg}\$"; then
-                brew install "${tap:+$tap/}$pkg" > /dev/null 2>&1
+                brew install "$pkg" > /dev/null 2>&1
                 local exit_code=$?
                 finish $exit_code "[brew] $pkg"
                 # インストールに失敗した場合は設定ファイルを配置しない
@@ -267,7 +244,6 @@ install_cask() {
     jq -c '.cask.groups[] | .[]' "$PACKAGES_JSON" | while read -r item; do
         local pkg=$(echo "$item" | jq -r '.name')
         local options=$(echo "$item" | jq -r '.options // [] | join(" ")')
-        local tap=$(echo "$item" | jq -r '.tap // empty')
         local display_name=$(echo "$pkg" | sed 's/google-chrome/chrome/; s/visual-studio-code/vscode/')
 
         # パッケージが選択されているかチェック
@@ -276,23 +252,21 @@ install_cask() {
             continue
         fi
 
-        ensure_tap "$tap" || continue
-
         start "[brew cask] $display_name"
         if [ "$DRY_RUN" = true ]; then
             if [ -n "$options" ]; then
-                echo "[DRY-RUN] Would install: ${tap:+$tap/}$pkg $options"
+                echo "[DRY-RUN] Would install: $pkg $options"
             else
-                echo "[DRY-RUN] Would install: ${tap:+$tap/}$pkg"
+                echo "[DRY-RUN] Would install: $pkg"
             fi
             e_process_done "[brew cask] $display_name"
             ((SUCCESS_COUNT++))
         else
             if ! brew list --cask | grep -q "^${pkg}\$"; then
                 if [ -n "$options" ]; then
-                    brew install --cask "${tap:+$tap/}$pkg" $options > /dev/null 2>&1
+                    brew install --cask "$pkg" $options > /dev/null 2>&1
                 else
-                    brew install --cask "${tap:+$tap/}$pkg" > /dev/null 2>&1
+                    brew install --cask "$pkg" > /dev/null 2>&1
                 fi
                 local exit_code=$?
                 finish $exit_code "[brew cask] $display_name"
