@@ -30,6 +30,8 @@ export INTERACTIVE             := false
 	install-cask \
 	test \
 	update \
+	cmux-config \
+	cmux-config-dry-run \
 	show-install-logs \
 	show-update-logs \
 	show-error-logs \
@@ -52,6 +54,10 @@ help: ##ヘルプ表示
 	@echo ""
 	@echo "\033[1;32m🧪 テストと確認:\033[0m"
 	@echo "  \033[36mmake test\033[0m                 実行可否をチェック"
+	@echo ""
+	@echo "\033[1;32m🖥  cmux:\033[0m"
+	@echo "  \033[36mmake cmux-config\033[0m         cmux設定ファイルをリンク"
+	@echo "  \033[36mmake cmux-config-dry-run\033[0m 配置内容の確認"
 	@echo ""
 	@echo "\033[1;32m🔧 メンテナンス:\033[0m"
 	@echo "  \033[36mmake update\033[0m               ツールの更新"
@@ -82,6 +88,12 @@ install-formula: ##Homebrew Formulaのみインストール
 
 install-cask: ##Homebrew Caskのみインストール
 	@CATEGORY=cask $(SHELL) $(SETUP_DIR)/bin/install.zsh
+
+cmux-config: ##cmux設定ファイルをシンボリックリンクで配置
+	@$(SHELL) $(SETUP_DIR)/bin/cmux-config.zsh
+
+cmux-config-dry-run: ##cmux設定ファイルの配置内容を確認（実際には配置しない）
+	@DRY_RUN=true $(SHELL) $(SETUP_DIR)/bin/cmux-config.zsh
 
 update: ##開発ツールの更新
 	@$(SHELL) $(SETUP_DIR)/bin/update.zsh

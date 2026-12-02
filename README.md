@@ -93,8 +93,41 @@ mac/
 │   ├── func.zsh            # 共通関数ライブラリ
 │   └── logo.zsh            # ロゴ表示スクリプト
 ├── logs/                   # ログファイル
-└── iterm2/                 # iTerm2設定ファイル
+├── iterm2/                 # iTerm2設定ファイル
+└── cmux/                   # cmux設定ファイル
+    ├── cmux.json           # アプリ設定・ショートカット
+    └── config.ghostty      # テーマ・透過・フォント・端末キー
 ```
+
+## cmux の設定
+
+iTerm2（`mac/iterm2/com.googlecode.iterm2.plist`）の設定を cmux に移植したものです。
+
+```bash
+cd ~/setup/mac
+make cmux-config-dry-run   # 配置内容の確認
+make cmux-config           # シンボリックリンクを作成（既存ファイルは .backup.<日時> に退避）
+```
+
+| リポジトリ | 配置先 |
+|---|---|
+| `mac/cmux/cmux.json` | `~/.config/cmux/cmux.json` |
+| `mac/cmux/config.ghostty` | `~/Library/Application Support/com.cmuxterm.app/config.ghostty` |
+
+`config.ghostty` は cmux 専用の場所に置くため、スタンドアロンの Ghostty の設定には影響しません。
+
+| 項目 | iTerm2 | cmux |
+|---|---|---|
+| テーマ | Solarized Dark | 同じ配色を `palette` などで指定 |
+| 透過 | Transparency 0.30 / Blur 2 | `background-opacity = 0.8` / `background-blur = 2` |
+| フォント | MesloLGS Nerd Font 16 | 同じ |
+| Option キー | Esc+ | `macos-option-as-alt = true` |
+| Shift+Return | `\n` を送信 | `keybind = shift+enter=text:\n` |
+| Option+← / → | 単語移動（ESC b / ESC f） | `keybind = alt+left=esc:b` / `alt+right=esc:f` |
+| Cmd+T | 新規タブ | `newSurface`（既定値と同じ） |
+| ホットキーウィンドウ | Control 2 回押し | `Ctrl+Opt+Cmd+.`（cmux は修飾キーの 2 回押しに未対応） |
+| タイトルバー | — | `app.minimalMode = true` で非表示 |
+
 
 ## brew-packages.json の構造
 

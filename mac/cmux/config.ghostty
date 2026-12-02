@@ -1,0 +1,84 @@
+# =============================================================================
+# cmux 用 Ghostty 設定
+#
+# 配置先: ~/Library/Application Support/com.cmuxterm.app/config.ghostty
+#   （make cmux-config でシンボリックリンクを作成）
+#
+# cmux は ~/.config/ghostty/config を読み込んだ後にこのファイルを読み込むため、
+# スタンドアロンの Ghostty の設定には影響を与えずに cmux だけを上書きできる。
+#
+# 移行元: mac/iterm2/com.googlecode.iterm2.plist（プロファイル "Hotkey Window"）
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# テーマ: Solarized Dark（iTerm2 プロファイルの色をそのまま 16 進数に変換）
+# -----------------------------------------------------------------------------
+background = #002b36
+foreground = #839496
+
+cursor-color = #839496
+cursor-text = #073642
+
+selection-background = #073642
+selection-foreground = #93a1a1
+
+# iTerm2 の "Bold Color"（色を指定すると、他の色の太字は自動で明るい色になる＝"Use Bright Bold" 相当）
+bold-color = #93a1a1
+
+# ANSI 16 色（iTerm2 の Ansi 0〜15 Color）
+palette = 0=#073642
+palette = 1=#dc322f
+palette = 2=#859900
+palette = 3=#b58900
+palette = 4=#268bd2
+palette = 5=#d33682
+palette = 6=#2aa198
+palette = 7=#eee8d5
+palette = 8=#002b36
+palette = 9=#cb4b16
+palette = 10=#586e75
+palette = 11=#657b83
+palette = 12=#839496
+palette = 13=#6c71c4
+palette = 14=#93a1a1
+palette = 15=#fdf6e3
+
+# -----------------------------------------------------------------------------
+# 透過
+# iTerm2 は Transparency=0.30 だったが、要望により不透明度 0.8（透過 20%）にする。
+# iTerm2 の "Only The Default BG Color Uses Transparency" と同じく、
+# 既定の背景色だけが透過する（Ghostty の既定動作）。
+# -----------------------------------------------------------------------------
+background-opacity = 0.8
+# iTerm2: Blur=true, Blur Radius=2
+background-blur = 2
+
+# -----------------------------------------------------------------------------
+# フォント・カーソル
+# -----------------------------------------------------------------------------
+# iTerm2: MesloLGSNer-Regular 16（brew install --cask font-meslo-lg-nerd-font）
+font-family = MesloLGS Nerd Font
+font-size = 16
+
+# iTerm2: Cursor Type=2（ボックス）, Blinking Cursor=false
+cursor-style = block
+cursor-style-blink = false
+
+# -----------------------------------------------------------------------------
+# キーボード
+# -----------------------------------------------------------------------------
+# iTerm2: Option Key Sends / Right Option Key Sends = Esc+
+macos-option-as-alt = true
+
+# iTerm2 GlobalKeyMap: Shift+Return で改行（\n）を送信（Claude Code の複数行入力など）
+keybind = shift+enter=text:\n
+
+# iTerm2 GlobalKeyMap: Option+← / Option+→ で単語単位移動（ESC b / ESC f）
+keybind = alt+left=esc:b
+keybind = alt+right=esc:f
+
+# -----------------------------------------------------------------------------
+# その他
+# -----------------------------------------------------------------------------
+# iTerm2: Mouse Reporting=true
+mouse-reporting = true
