@@ -8,6 +8,8 @@ macOS用の開発環境セットアップ自動化スクリプトです。
 
 ## 使い方
 
+`make install` は、`brew-packages.json` のツールをインストールし、そのツールの設定ファイル（`configs`）もシンボリックリンクで配置します。
+
 ### 初回セットアップ
 
 ```bash
@@ -86,7 +88,7 @@ mac/
 ├── Makefile                # メインのビルドファイル
 ├── brew-packages.json      # インストールするパッケージの定義
 ├── bin/                    # 実行スクリプト
-│   ├── install.zsh         # インストールスクリプト
+│   ├── install.zsh         # インストール・設定ファイル配置スクリプト
 │   ├── select-packages.zsh # パッケージ選択スクリプト
 │   ├── update.zsh          # 更新スクリプト
 │   ├── test.zsh            # テストスクリプト
@@ -103,11 +105,7 @@ mac/
 
 iTerm2（`mac/iterm2/com.googlecode.iterm2.plist`）の設定を cmux に移植したものです。
 
-```bash
-cd ~/setup/mac
-make cmux-config-dry-run   # 配置内容の確認
-make cmux-config           # シンボリックリンクを作成（既存ファイルは .backup.<日時> に退避）
-```
+`make install`（`install-interactive` で cmux を選んだ場合も）で、以下のシンボリックリンクが作成されます。既存のファイルは `.backup.<日時>` に退避されます。
 
 | リポジトリ | 配置先 |
 |---|---|
@@ -177,6 +175,28 @@ brew-packages.json は以下の構造になっています：
 }
 ```
 
+**tap・設定ファイルの指定（Formula・Cask 共通、省略可能）:**
+
+```json
+{
+  "name": "cmux",
+  "description": "Ghostty-based terminal for AI coding agents",
+  "tap": "manaflow-ai/cmux",  // 公式以外のリポジトリにあるパッケージ。インストール前に brew tap する
+  "configs": [                // インストール後に配置する設定ファイル
+    {
+      "source": "cmux/cmux.json",           // mac/ からの相対パス
+      "target": "~/.config/cmux/cmux.json"  // リンク先（~ 可）
+    }
+  ]
+}
+```
+
+- `configs` は、そのパッケージをインストールしたとき（インストール済みの場合も）にシンボリックリンクで配置されます。インストールに失敗した場合は配置しません
+- 既存のファイルは `.backup.<日時>` に退避されます。既に同じリンクがあれば何もしません
+- `make install-interactive` では、選んだパッケージの設定ファイルだけが配置されます
+- `make dry-run` で、配置内容を事前に確認できます
+- `make test` で、設定ファイルがリンクされているかも確認できます
+
 ### カテゴリ
 
 Cask は以下のカテゴリに分類されています：
@@ -185,6 +205,7 @@ Cask は以下のカテゴリに分類されています：
 - Docker: コンテナプラットフォーム
 - Visual Studio Code: コードエディタ
 - iTerm2: ターミナルエミュレータ
+- cmux: AIコーディングエージェント向けのGhosttyベースのターミナル（設定ファイルも配置）
 - Postman: API開発プラットフォーム
 - DBeaver: データベース管理ツール
 - Stoplight Studio: API設計ツール

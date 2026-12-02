@@ -1,7 +1,7 @@
 // =============================================================================
 // cmux アプリ設定
 //
-// 配置先: ~/.config/cmux/cmux.json（make cmux-config でシンボリックリンクを作成）
+// 配置先: ~/.config/cmux/cmux.json（make install でシンボリックリンクを作成）
 // 反映: 保存すると自動で再読み込み（手動なら Cmd+Shift+, または `cmux reload-config`）
 //
 // ターミナルの見た目（テーマ・透過・フォント）と端末へ送るキーは config.ghostty 側で設定する。

@@ -57,6 +57,21 @@
           "description": "Terminal emulator"
         },
         {
+          "name": "cmux",
+          "description": "Ghostty-based terminal for AI coding agents",
+          "tap": "manaflow-ai/cmux",
+          "configs": [
+            {
+              "source": "cmux/cmux.json",
+              "target": "~/.config/cmux/cmux.json"
+            },
+            {
+              "source": "cmux/config.ghostty",
+              "target": "~/Library/Application Support/com.cmuxterm.app/config.ghostty"
+            }
+          ]
+        },
+        {
           "name": "postman",
           "description": "API development platform"
         },

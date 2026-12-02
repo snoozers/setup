@@ -77,6 +77,20 @@ while IFS= read -r pkg; do
     fi
 done < <(jq -r '.cask.groups[] | .[].name' "$PACKAGES_JSON")
 
+echo ""
+echo "⚙️  Config Files:"
+# configs に書かれた設定ファイルが、リポジトリ内のファイルへリンクされているか確認
+while IFS=$'\t' read -r pkg source target; do
+    dest="${target/#\~/$HOME}"
+    if [ -L "$dest" ] && [ "$(readlink "$dest")" = "$SETUP_DIR/$source" ]; then
+        e_success "$target ($pkg)"
+        ((SUCCESS++))
+    else
+        e_warning "$target ($pkg, not linked)"
+        ((FAILED++))
+    fi
+done < <(jq -r '(.formula.packages[], .cask.groups[][]) | .name as $n | (.configs // [])[] | "\($n)\t\(.source)\t\(.target)"' "$PACKAGES_JSON")
+
 # サマリー表示
 echo ""
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"

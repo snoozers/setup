@@ -1,7 +1,8 @@
 #!/bin/zsh
 #
 # ファイル名: install.zsh
-# 説明: Homebrew経由で開発ツール・アプリケーションをインストール
+# 説明: Homebrew経由で開発ツール・アプリケーションをインストールし、
+#       brew-packages.json の configs に書かれた設定ファイルをシンボリックリンクで配置
 # 依存: func.zsh, brew-packages.json
 # 実行: make install
 
@@ -133,6 +134,77 @@ finish() {
     fi
 }
 
+# 設定ファイルのシンボリックリンクを作成
+# 既に同じリンクがあれば何もしない。既存ファイルは <ファイル名>.backup.<日時> に退避する
+# 引数1: リンク元（SETUP_DIR からの相対パス）
+# 引数2: リンク先（~ で始まるパス可）
+link_config() {
+    local src="$SETUP_DIR/$1"
+    local dest="${2/#\~/$HOME}"
+    local label="[config] $2"
+
+    start "$label"
+
+    if [ ! -f "$src" ]; then
+        log_to_file "Config source not found: $src"
+        finish 1 "$label"
+        return 1
+    fi
+
+    if [ -L "$dest" ] && [ "$(readlink "$dest")" = "$src" ]; then
+        log_to_file "Already linked: $dest -> $src"
+        ((SKIPPED_COUNT++))
+        e_process_done "$label"
+        return 0
+    fi
+
+    if [ "$DRY_RUN" = true ]; then
+        if [ -e "$dest" ] || [ -L "$dest" ]; then
+            echo "[DRY-RUN] Would back up: $dest -> $dest.backup.$LOG_TIMESTAMP"
+        fi
+        echo "[DRY-RUN] Would link: $dest -> $src"
+        e_process_done "$label"
+        ((SUCCESS_COUNT++))
+        return 0
+    fi
+
+    mkdir -p "$(dirname "$dest")" \
+        && { [ ! -e "$dest" ] && [ ! -L "$dest" ] || mv "$dest" "$dest.backup.$LOG_TIMESTAMP"; } \
+        && ln -s "$src" "$dest"
+    local exit_code=$?
+    [ $exit_code -eq 0 ] && log_to_file "Linked: $dest -> $src"
+    finish $exit_code "$label"
+}
+
+# パッケージに紐づく設定ファイル（configs）をすべて配置
+# 引数: パッケージのJSON（brew-packages.json の1要素）
+link_package_configs() {
+    local item=$1
+    echo "$item" | jq -r '.configs // [] | .[] | "\(.source)\t\(.target)"' | while IFS=$'\t' read -r source target; do
+        link_config "$source" "$target"
+    done
+}
+
+# tap が必要なパッケージの場合、未登録なら brew tap する
+# 引数: tap名（空なら何もしない）
+# 戻り値: 0=成功, 1=失敗
+ensure_tap() {
+    local tap=$1
+    [ -z "$tap" ] && return 0
+    brew tap | grep -q "^${tap}\$" && return 0
+
+    start "[brew tap] $tap"
+    if [ "$DRY_RUN" = true ]; then
+        echo "[DRY-RUN] Would run: brew tap $tap"
+        e_process_done "[brew tap] $tap"
+        return 0
+    fi
+    brew tap "$tap" > /dev/null 2>&1
+    local exit_code=$?
+    finish $exit_code "[brew tap] $tap"
+    return $exit_code
+}
+
 # Homebrew Formulaのインストール
 # brew-packages.jsonからformulaパッケージを読み込み、選択されているものをインストール
 install_formula() {
@@ -154,28 +226,38 @@ install_formula() {
         fi
     fi
 
-    jq -r '.formula.packages[].name' "$PACKAGES_JSON" | while read -r pkg; do
+    jq -c '.formula.packages[]' "$PACKAGES_JSON" | while read -r item; do
+        local pkg=$(echo "$item" | jq -r '.name')
+        local tap=$(echo "$item" | jq -r '.tap // empty')
+
         # パッケージが選択されているかチェック
         if ! is_package_selected "formula" "$pkg"; then
             log_to_file "Skipped (not selected): $pkg"
             continue
         fi
 
+        ensure_tap "$tap" || continue
+
         start "[brew] $pkg"
         if [ "$DRY_RUN" = true ]; then
-            echo "[DRY-RUN] Would install: $pkg"
+            echo "[DRY-RUN] Would install: ${tap:+$tap/}$pkg"
             e_process_done "[brew] $pkg"
             ((SUCCESS_COUNT++))
         else
             if ! brew list --formula | grep -q "^${pkg}\$"; then
-                brew install "$pkg" > /dev/null 2>&1
-                finish $? "[brew] $pkg"
+                brew install "${tap:+$tap/}$pkg" > /dev/null 2>&1
+                local exit_code=$?
+                finish $exit_code "[brew] $pkg"
+                # インストールに失敗した場合は設定ファイルを配置しない
+                [ $exit_code -ne 0 ] && continue
             else
                 log_to_file "Already installed: $pkg"
                 ((SKIPPED_COUNT++))
                 e_process_done "[brew] $pkg"
             fi
         fi
+
+        link_package_configs "$item"
     done
 }
 
@@ -185,6 +267,7 @@ install_cask() {
     jq -c '.cask.groups[] | .[]' "$PACKAGES_JSON" | while read -r item; do
         local pkg=$(echo "$item" | jq -r '.name')
         local options=$(echo "$item" | jq -r '.options // [] | join(" ")')
+        local tap=$(echo "$item" | jq -r '.tap // empty')
         local display_name=$(echo "$pkg" | sed 's/google-chrome/chrome/; s/visual-studio-code/vscode/')
 
         # パッケージが選択されているかチェック
@@ -193,29 +276,36 @@ install_cask() {
             continue
         fi
 
+        ensure_tap "$tap" || continue
+
         start "[brew cask] $display_name"
         if [ "$DRY_RUN" = true ]; then
             if [ -n "$options" ]; then
-                echo "[DRY-RUN] Would install: $pkg $options"
+                echo "[DRY-RUN] Would install: ${tap:+$tap/}$pkg $options"
             else
-                echo "[DRY-RUN] Would install: $pkg"
+                echo "[DRY-RUN] Would install: ${tap:+$tap/}$pkg"
             fi
             e_process_done "[brew cask] $display_name"
             ((SUCCESS_COUNT++))
         else
             if ! brew list --cask | grep -q "^${pkg}\$"; then
                 if [ -n "$options" ]; then
-                    brew install --cask "$pkg" $options > /dev/null 2>&1
+                    brew install --cask "${tap:+$tap/}$pkg" $options > /dev/null 2>&1
                 else
-                    brew install --cask "$pkg" > /dev/null 2>&1
+                    brew install --cask "${tap:+$tap/}$pkg" > /dev/null 2>&1
                 fi
-                finish $? "[brew cask] $display_name"
+                local exit_code=$?
+                finish $exit_code "[brew cask] $display_name"
+                # インストールに失敗した場合は設定ファイルを配置しない
+                [ $exit_code -ne 0 ] && continue
             else
                 log_to_file "Already installed: $pkg"
                 ((SKIPPED_COUNT++))
                 e_process_done "[brew cask] $display_name"
             fi
         fi
+
+        link_package_configs "$item"
     done
 }
 

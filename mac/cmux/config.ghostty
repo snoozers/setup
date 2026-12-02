@@ -2,7 +2,7 @@
 # cmux 用 Ghostty 設定
 #
 # 配置先: ~/Library/Application Support/com.cmuxterm.app/config.ghostty
-#   （make cmux-config でシンボリックリンクを作成）
+#   （make install でシンボリックリンクを作成）
 #
 # cmux は ~/.config/ghostty/config を読み込んだ後にこのファイルを読み込むため、
 # スタンドアロンの Ghostty の設定には影響を与えずに cmux だけを上書きできる。
