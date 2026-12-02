@@ -185,6 +185,21 @@ link_package_configs() {
     done
 }
 
+# Homebrew以外（.dmg など）でインストール済みのアプリを探す
+# cask の app 名（brew info から取得）が /Applications にあれば、そのパスを出力する
+# 引数: cask名
+find_unmanaged_app() {
+    local pkg=$1
+    brew info --cask --json=v2 "$pkg" 2>/dev/null \
+        | jq -r '.casks[0].artifacts[]? | .app? // empty | .[] | strings' \
+        | while read -r app; do
+            if [ -d "/Applications/$app" ]; then
+                echo "/Applications/$app"
+                return
+            fi
+        done
+}
+
 # Homebrew Formulaのインストール
 # brew-packages.jsonからformulaパッケージを読み込み、選択されているものをインストール
 install_formula() {
@@ -216,22 +231,22 @@ install_formula() {
         fi
 
         start "[brew] $pkg"
-        if [ "$DRY_RUN" = true ]; then
+        # dry-run でも本番と同じ判定（インストール済みならスキップ）を行う
+        if brew list --formula | grep -q "^${pkg}\$"; then
+            [ "$DRY_RUN" = true ] && echo "[DRY-RUN] Already installed (skip): $pkg"
+            log_to_file "Already installed: $pkg"
+            ((SKIPPED_COUNT++))
+            e_process_done "[brew] $pkg"
+        elif [ "$DRY_RUN" = true ]; then
             echo "[DRY-RUN] Would install: $pkg"
             e_process_done "[brew] $pkg"
             ((SUCCESS_COUNT++))
         else
-            if ! brew list --formula | grep -q "^${pkg}\$"; then
-                brew install "$pkg" > /dev/null 2>&1
-                local exit_code=$?
-                finish $exit_code "[brew] $pkg"
-                # インストールに失敗した場合は設定ファイルを配置しない
-                [ $exit_code -ne 0 ] && continue
-            else
-                log_to_file "Already installed: $pkg"
-                ((SKIPPED_COUNT++))
-                e_process_done "[brew] $pkg"
-            fi
+            brew install "$pkg" > /dev/null 2>&1
+            local exit_code=$?
+            finish $exit_code "[brew] $pkg"
+            # インストールに失敗した場合は設定ファイルを配置しない
+            [ $exit_code -ne 0 ] && continue
         fi
 
         link_package_configs "$item"
@@ -253,7 +268,21 @@ install_cask() {
         fi
 
         start "[brew cask] $display_name"
-        if [ "$DRY_RUN" = true ]; then
+        # dry-run でも本番と同じ判定（インストール済みならスキップ）を行う
+        local unmanaged_app=""
+        if brew list --cask | grep -q "^${pkg}\$"; then
+            [ "$DRY_RUN" = true ] && echo "[DRY-RUN] Already installed (skip): $pkg"
+            log_to_file "Already installed: $pkg"
+            ((SKIPPED_COUNT++))
+            e_process_done "[brew cask] $display_name"
+        elif unmanaged_app=$(find_unmanaged_app "$pkg") && [ -n "$unmanaged_app" ]; then
+            # Homebrew以外で入れたアプリがあると brew install が失敗するため、インストールを飛ばす
+            echo ""
+            e_warning "$pkg: $unmanaged_app は Homebrew 以外でインストールされています。インストールをスキップします"
+            log_to_file "Skipped (installed outside Homebrew): $pkg ($unmanaged_app)"
+            ((SKIPPED_COUNT++))
+            e_process_done "[brew cask] $display_name"
+        elif [ "$DRY_RUN" = true ]; then
             if [ -n "$options" ]; then
                 echo "[DRY-RUN] Would install: $pkg $options"
             else
@@ -262,21 +291,15 @@ install_cask() {
             e_process_done "[brew cask] $display_name"
             ((SUCCESS_COUNT++))
         else
-            if ! brew list --cask | grep -q "^${pkg}\$"; then
-                if [ -n "$options" ]; then
-                    brew install --cask "$pkg" $options > /dev/null 2>&1
-                else
-                    brew install --cask "$pkg" > /dev/null 2>&1
-                fi
-                local exit_code=$?
-                finish $exit_code "[brew cask] $display_name"
-                # インストールに失敗した場合は設定ファイルを配置しない
-                [ $exit_code -ne 0 ] && continue
+            if [ -n "$options" ]; then
+                brew install --cask "$pkg" $options > /dev/null 2>&1
             else
-                log_to_file "Already installed: $pkg"
-                ((SKIPPED_COUNT++))
-                e_process_done "[brew cask] $display_name"
+                brew install --cask "$pkg" > /dev/null 2>&1
             fi
+            local exit_code=$?
+            finish $exit_code "[brew cask] $display_name"
+            # インストールに失敗した場合は設定ファイルを配置しない
+            [ $exit_code -ne 0 ] && continue
         fi
 
         link_package_configs "$item"
