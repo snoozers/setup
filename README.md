@@ -125,7 +125,6 @@ make cmux-config           # シンボリックリンクを作成（既存ファ
 | Shift+Return | `\n` を送信 | `keybind = shift+enter=text:\n` |
 | Option+← / → | 単語移動（ESC b / ESC f） | `keybind = alt+left=esc:b` / `alt+right=esc:f` |
 | Cmd+T | 新規タブ | `newSurface`（既定値と同じ） |
-| ホットキーウィンドウ | Control 2 回押し | `Ctrl+Opt+Cmd+.`（cmux は修飾キーの 2 回押しに未対応） |
 | タイトルバー | — | `app.minimalMode = true` で非表示 |
 
 

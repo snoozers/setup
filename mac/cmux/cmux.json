@@ -24,13 +24,6 @@
 
   "shortcuts": {
     "bindings": {
-      // iTerm2 のホットキーウィンドウ（Control 2 回押し）の代わり。
-      // cmux のグローバルホットキーは修飾キーの 2 回押しに対応していないため、
-      // cmux の既定値をそのまま使う。
-      // 有効にするには Settings > Global Hotkey > Enable System-Wide Hotkey を ON にする
-      // （make cmux-config で defaults write 済み）。
-      "showHideAllWindows": "ctrl+opt+cmd+.",
-
       // iTerm2: Cmd+T で同じプロファイルの新規タブ → cmux の新規サーフェス（タブ）
       "newSurface": "cmd+t"
     }

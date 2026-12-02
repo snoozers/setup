@@ -68,19 +68,6 @@ main() {
     link_config "$CMUX_SRC_DIR/config.ghostty" \
         "$HOME/Library/Application Support/$CMUX_BUNDLE_ID/config.ghostty"
 
-    # グローバルホットキー（showHideAllWindows）を有効化
-    # cmux.json では有効/無効を切り替えられないため UserDefaults に書き込む
-    e_process_waiting "[cmux] Enable System-Wide Hotkey"
-    if [ "$DRY_RUN" = true ]; then
-        echo "[DRY-RUN] Would run: defaults write $CMUX_BUNDLE_ID systemWideHotkey.enabled -bool true"
-    else
-        if ! defaults write "$CMUX_BUNDLE_ID" systemWideHotkey.enabled -bool true; then
-            e_process_fail "[cmux] Enable System-Wide Hotkey"
-            return 1
-        fi
-    fi
-    e_process_done "[cmux] Enable System-Wide Hotkey"
-
     echo ""
     echo "cmux 起動中の場合は Cmd+Shift+, で設定を再読み込みしてください。"
     echo ""
