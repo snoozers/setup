@@ -53,10 +53,6 @@
           "description": "Code editor"
         },
         {
-          "name": "iterm2",
-          "description": "Terminal emulator"
-        },
-        {
           "name": "cmux",
           "description": "Ghostty-based terminal for AI coding agents",
           "configs": [

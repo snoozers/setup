@@ -13,7 +13,7 @@
   "app": {
     // ウィンドウ上部のタイトルバーを非表示にし、ボタン類はサイドバーへ移動する
     "minimalMode": true,
-    // iTerm2 と同じくダーク基調で表示する
+    // ダーク基調で表示する
     "appearance": "dark"
   },
 
@@ -24,7 +24,7 @@
 
   "shortcuts": {
     "bindings": {
-      // iTerm2: Cmd+T で同じプロファイルの新規タブ → cmux の新規サーフェス（タブ）
+      // Cmd+T で新規サーフェス（タブ）
       "newSurface": "cmd+t"
     }
   }

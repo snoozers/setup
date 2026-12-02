@@ -102,15 +102,12 @@ mac/
 │   ├── func.zsh            # 共通関数ライブラリ
 │   └── logo.zsh            # ロゴ表示スクリプト
 ├── logs/                   # ログファイル
-├── iterm2/                 # iTerm2設定ファイル
 └── cmux/                   # cmux設定ファイル
     ├── cmux.json           # アプリ設定・ショートカット
     └── config.ghostty      # テーマ・透過・フォント・端末キー
 ```
 
 ## cmux の設定
-
-iTerm2（`mac/iterm2/com.googlecode.iterm2.plist`）の設定を cmux に移植したものです。
 
 `make install`（`install-interactive` で cmux を選んだ場合も）で、以下のシンボリックリンクが作成されます。既存のファイルは `.backup.<日時>` に退避されます。
 
@@ -121,16 +118,16 @@ iTerm2（`mac/iterm2/com.googlecode.iterm2.plist`）の設定を cmux に移植�
 
 `config.ghostty` は cmux 専用の場所に置くため、スタンドアロンの Ghostty の設定には影響しません。
 
-| 項目 | iTerm2 | cmux |
-|---|---|---|
-| テーマ | Solarized Dark | 同じ配色を `palette` などで指定 |
-| 透過 | Transparency 0.30 / Blur 2 | `background-opacity = 0.8` / `background-blur = 2` |
-| フォント | MesloLGS Nerd Font 16 | 同じ |
-| Option キー | Esc+ | `macos-option-as-alt = true` |
-| Shift+Return | `\n` を送信 | `keybind = shift+enter=text:\n` |
-| Option+← / → | 単語移動（ESC b / ESC f） | `keybind = alt+left=esc:b` / `alt+right=esc:f` |
-| Cmd+T | 新規タブ | `newSurface`（既定値と同じ） |
-| タイトルバー | — | `app.minimalMode = true` で非表示 |
+| 項目 | 設定 |
+|---|---|
+| テーマ | Solarized Dark（`palette` などで指定） |
+| 透過 | `background-opacity = 0.8` / `background-blur = 2` |
+| フォント | MesloLGS Nerd Font 16（`brew install --cask font-meslo-lg-nerd-font`） |
+| Option キー | `macos-option-as-alt = true`（Alt として扱う） |
+| Shift+Return | `keybind = shift+enter=text:\n`（改行を送信） |
+| Option+← / → | `keybind = alt+left=esc:b` / `alt+right=esc:f`（単語移動） |
+| Cmd+T | `newSurface`（新規タブ。既定値と同じ） |
+| タイトルバー | `app.minimalMode = true` で非表示 |
 
 
 ## brew-packages.json の構造
@@ -210,7 +207,6 @@ Cask は以下のカテゴリに分類されています：
 **development** - 開発ツール
 - Docker: コンテナプラットフォーム
 - Visual Studio Code: コードエディタ
-- iTerm2: ターミナルエミュレータ
 - cmux: AIコーディングエージェント向けのGhosttyベースのターミナル（設定ファイルも配置）
 - Postman: API開発プラットフォーム
 - DBeaver: データベース管理ツール
