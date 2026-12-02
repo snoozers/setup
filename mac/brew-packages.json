@@ -108,20 +108,16 @@
       ],
       "utilities": [
         {
+          "name": "raycast",
+          "description": "Launcher (cmux hotkey, window management, clipboard history)"
+        },
+        {
           "name": "xbar",
           "description": "Menu bar customization"
         },
         {
-          "name": "rectangle",
-          "description": "Window management"
-        },
-        {
           "name": "stats",
           "description": "System monitor"
-        },
-        {
-          "name": "clipy",
-          "description": "Clipboard manager"
         },
         {
           "name": "alt-tab",

@@ -130,6 +130,63 @@ mac/
 | Cmd+T | `newSurface`（新規タブ。既定値と同じ） |
 | タイトルバー | `app.minimalMode = true` で非表示 |
 
+## Raycast の設定（手動）
+
+Raycast の設定はファイルで管理できません（設定の書き出し `.rayconfig` は暗号化されるため、リポジトリには入れません）。`make install` で Raycast を入れたあと、以下を手動で設定します。設定画面は Raycast を開いて `⌘,` で表示します。
+
+Raycast は Rectangle（ウィンドウ配置）と Clipy（クリップボード履歴）の代わりです。これらは `brew-packages.json` から外しましたが、インストール済みのものは自動では消えません。Raycast の設定が終わったら、手動でアンインストールしてください。
+
+```bash
+brew uninstall --cask rectangle clipy
+```
+
+### 1. 初期設定
+
+1. Raycast を起動し、初回の案内に沿ってアクセシビリティの権限を許可する
+2. **General** → **Launch Raycast at login** をオンにする
+3. Raycast 自体の呼び出しキー（**Raycast Hotkey**）を決める。既定は `⌥Space`
+
+### 2. cmux の呼び出し（Control 2 回押し）
+
+1. **Extensions** → **Applications** → **cmux** を選ぶ
+2. **Hotkey** 欄をクリックし、`Control` を 2 回すばやく押す（`⌃⌃` と表示される）
+
+これで `⌃⌃` を押すと cmux が前面に出ます。cmux が前面にあるときにもう一度押すと隠れることを確認してください。
+
+- cmux を最大化（**Window Management** の **Maximize** や、ウィンドウの緑ボタンを Option 押しで）してから隠して戻しても、大きさは保たれます
+- フォーカスが外れたときに自動で隠す動作と、表示時のアニメーションはありません
+
+### 3. ウィンドウ配置（Rectangle の置き換え）
+
+1. **Extensions** → **Window Management** を選ぶ
+2. **Presets**（他のウィンドウ管理アプリのキー割り当てをまとめて適用する設定）で **Rectangle** を選ぶ
+
+Rectangle の既定のキー割り当てが再現されます。主なものは以下のとおりです（適用後、実際の割り当ては設定画面で確認してください）。
+
+| 操作 | キー |
+|---|---|
+| 左半分 / 右半分 | `⌃⌥←` / `⌃⌥→` |
+| 上半分 / 下半分 | `⌃⌥↑` / `⌃⌥↓` |
+| 最大化 | `⌃⌥Return` |
+| 中央 | `⌃⌥C` |
+| 次のディスプレイ / 前のディスプレイ | `⌃⌥⌘→` / `⌃⌥⌘←` |
+
+大きさや位置を自由に決める自作の配置コマンドは Raycast Pro（有料）の機能です。無料の範囲では、用意されたコマンドだけを使います。
+
+### 4. クリップボード履歴（Clipy の置き換え）
+
+1. **Extensions** → **Clipboard History** を選ぶ
+2. **Hotkey** を割り当てる（既定では未設定。例：`⌘⇧V`）
+3. **Keep history for** を `3 Months` にする（無料版で選べる最長。6 か月以上は Pro）
+4. パスワードマネージャーなど、履歴に残したくないアプリを **Disabled Applications** に追加する
+
+### 5. ウィンドウの切り替え（AltTab の代わりを試す）
+
+AltTab を外すかどうかは、以下を試してから決めます（決めるまでは AltTab を残します）。
+
+1. **Extensions** → **Switch Windows** に Hotkey（例：`⌥Tab`）を割り当てる
+2. **Extensions** → **Window Management** → **Focus Next App Window**（同じアプリの次のウィンドウ）に Hotkey を割り当てる
+
 
 ## brew-packages.json の構造
 
@@ -223,10 +280,9 @@ Cask は以下のカテゴリに分類されています：
 - Zoom: ビデオ会議
 
 **utilities** - ユーティリティ
+- Raycast: ランチャー（cmux の呼び出し・ウィンドウ配置・クリップボード履歴。[Raycast の設定](#raycast-の設定手動) を参照）
 - xbar: メニューバーカスタマイズ
-- Rectangle: ウィンドウ管理
 - Stats: システムモニター
-- Clipy: クリップボードマネージャー
 - Alt-Tab: Windowsスタイルのウィンドウスイッチャー
 - VoiceInk: 音声書き起こしユーティリティ
 
