@@ -8,6 +8,8 @@ macOS用の開発環境セットアップ自動化スクリプトです。
 
 ## 使い方
 
+`make install` は、`brew-packages.json` のツールをインストールし、そのツールの設定ファイル（`configs`）もシンボリックリンクで配置します。
+
 ### 初回セットアップ
 
 ```bash
@@ -23,6 +25,13 @@ make install
 ```bash
 make dry-run
 ```
+
+実際には何も変更せず、本番と同じ判定で予定を表示します。
+
+- インストール済みのパッケージ → `Already installed (skip)`
+- 未インストールのパッケージ → `Would install`
+- Homebrew 以外（.dmg など）で `/Applications` に入っているアプリ → 警告を表示し、インストールをスキップ（設定ファイルは配置する）
+- 設定ファイル → `Would link`（既にリンク済みなら何もしない）
 
 ### インタラクティブインストール
 
@@ -86,15 +95,41 @@ mac/
 ├── Makefile                # メインのビルドファイル
 ├── brew-packages.json      # インストールするパッケージの定義
 ├── bin/                    # 実行スクリプト
-│   ├── install.zsh         # インストールスクリプト
+│   ├── install.zsh         # インストール・設定ファイル配置スクリプト
 │   ├── select-packages.zsh # パッケージ選択スクリプト
 │   ├── update.zsh          # 更新スクリプト
 │   ├── test.zsh            # テストスクリプト
 │   ├── func.zsh            # 共通関数ライブラリ
 │   └── logo.zsh            # ロゴ表示スクリプト
 ├── logs/                   # ログファイル
-└── iterm2/                 # iTerm2設定ファイル
+└── cmux/                   # cmux設定ファイル
+    ├── cmux.json           # アプリ設定・ショートカット
+    └── config.ghostty      # テーマ・透過・フォント・端末キー
 ```
+
+## cmux の設定
+
+`make install`（`install-interactive` で cmux を選んだ場合も）で、以下のシンボリックリンクが作成されます。既存のファイルは `.backup.<日時>` に退避されます。
+
+| リポジトリ | 配置先 |
+|---|---|
+| `mac/cmux/cmux.json` | `~/.config/cmux/cmux.json` |
+| `mac/cmux/config.ghostty` | `~/Library/Application Support/com.cmuxterm.app/config.ghostty` |
+
+`config.ghostty` は cmux 専用の場所に置くため、スタンドアロンの Ghostty の設定には影響しません。
+
+| 項目 | 設定 |
+|---|---|
+| テーマ | Solarized Dark（`palette` などで指定） |
+| 透過 | `background-opacity = 0.85` / `background-blur = 2` |
+| 分割ペイン | `unfocused-split-opacity = 0.5` / `unfocused-split-fill = #000000`（非アクティブなペインを暗くする） |
+| フォント | MesloLGS Nerd Font 16（`brew install --cask font-meslo-lg-nerd-font`） |
+| Option キー | `macos-option-as-alt = true`（Alt として扱う） |
+| Shift+Return | `keybind = shift+enter=text:\n`（改行を送信） |
+| Option+← / → | `keybind = alt+left=esc:b` / `alt+right=esc:f`（単語移動） |
+| Cmd+T | `newSurface`（新規タブ。既定値と同じ） |
+| タイトルバー | `app.minimalMode = true` で非表示 |
+
 
 ## brew-packages.json の構造
 
@@ -145,6 +180,27 @@ brew-packages.json は以下の構造になっています：
 }
 ```
 
+**設定ファイルの指定（Formula・Cask 共通、省略可能）:**
+
+```json
+{
+  "name": "cmux",
+  "description": "Ghostty-based terminal for AI coding agents",
+  "configs": [  // インストール後に配置する設定ファイル
+    {
+      "source": "cmux/cmux.json",           // mac/ からの相対パス
+      "target": "~/.config/cmux/cmux.json"  // リンク先（~ 可）
+    }
+  ]
+}
+```
+
+- `configs` は、そのパッケージをインストールしたとき（インストール済みの場合も）にシンボリックリンクで配置されます。インストールに失敗した場合は配置しません
+- 既存のファイルは `.backup.<日時>` に退避されます。既に同じリンクがあれば何もしません
+- `make install-interactive` では、選んだパッケージの設定ファイルだけが配置されます
+- `make dry-run` で、配置内容を事前に確認できます
+- `make test` で、設定ファイルがリンクされているかも確認できます
+
 ### カテゴリ
 
 Cask は以下のカテゴリに分類されています：
@@ -152,7 +208,7 @@ Cask は以下のカテゴリに分類されています：
 **development** - 開発ツール
 - Docker: コンテナプラットフォーム
 - Visual Studio Code: コードエディタ
-- iTerm2: ターミナルエミュレータ
+- cmux: AIコーディングエージェント向けのGhosttyベースのターミナル（設定ファイルも配置）
 - Postman: API開発プラットフォーム
 - DBeaver: データベース管理ツール
 - Stoplight Studio: API設計ツール

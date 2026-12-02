@@ -44,7 +44,7 @@ help: ##ヘルプ表示
 	@echo "\033[1;34m━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\033[0m"
 	@echo ""
 	@echo "\033[1;32m📦 インストール:\033[0m"
-	@echo "  \033[36mmake install\033[0m              開発ツールのインストール"
+	@echo "  \033[36mmake install\033[0m              開発ツールのインストール・設定"
 	@echo "  \033[36mmake install-interactive\033[0m  インタラクティブ選択インストール"
 	@echo "  \033[36mmake dry-run\033[0m              インストール内容の確認"
 	@echo "  \033[36mmake install-formula\033[0m      Homebrew Formulaのみ"
@@ -68,7 +68,7 @@ help: ##ヘルプ表示
 	@echo "\033[1;34m━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\033[0m"
 	@echo ""
 
-install: ##開発ツールのインストール
+install: ##開発ツールのインストール・設定ファイルの配置
 	@$(SHELL) $(SETUP_DIR)/bin/install.zsh
 
 install-interactive: ##インタラクティブ選択インストール（fzfで選択）
