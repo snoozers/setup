@@ -102,9 +102,11 @@ mac/
 │   ├── func.zsh            # 共通関数ライブラリ
 │   └── logo.zsh            # ロゴ表示スクリプト
 ├── logs/                   # ログファイル
-└── cmux/                   # cmux設定ファイル
-    ├── cmux.json           # アプリ設定・ショートカット
-    └── config.ghostty      # テーマ・透過・フォント・端末キー
+├── cmux/                   # cmux設定ファイル
+│   ├── cmux.json           # アプリ設定・ショートカット
+│   └── config.ghostty      # テーマ・透過・フォント・端末キー
+└── raycast/                # Raycast の Script Command
+    └── toggle-cmux.sh      # cmux の表示・非表示を切り替える
 ```
 
 ## cmux の設定
@@ -132,7 +134,13 @@ mac/
 
 ## Raycast の設定（手動）
 
-Raycast の設定はファイルで管理できません（設定の書き出し `.rayconfig` は暗号化されるため、リポジトリには入れません）。`make install` で Raycast を入れたあと、以下を手動で設定します。設定画面は Raycast を開いて `⌘,` で表示します。
+Raycast の設定そのものはファイルで管理できません（設定の書き出し `.rayconfig` は暗号化されるため、リポジトリには入れません）。ファイルとして共有できる Script Command だけをリポジトリで管理し、`make install` でシンボリックリンクを作成します。
+
+| リポジトリ | 配置先 |
+|---|---|
+| `mac/raycast/toggle-cmux.sh` | `~/.config/raycast/scripts/toggle-cmux.sh` |
+
+`make install` で Raycast を入れたあと、以下を手動で設定します。設定画面は Raycast を開いて `⌘,` で表示します。
 
 Raycast は Rectangle（ウィンドウ配置）と Clipy（クリップボード履歴）の代わりです。これらは `brew-packages.json` から外しましたが、インストール済みのものは自動では消えません。Raycast の設定が終わったら、手動でアンインストールしてください。
 
@@ -148,10 +156,14 @@ brew uninstall --cask rectangle clipy
 
 ### 2. cmux の呼び出し（Control 2 回押し）
 
-1. **Extensions** → **Applications** → **cmux** を選ぶ
-2. **Hotkey** 欄をクリックし、`Control` を 2 回すばやく押す（`⌃⌃` と表示される）
+アプリに直接ホットキーを割り当てると表示しかできないため、表示・非表示を切り替える Script Command（`toggle-cmux.sh`）にホットキーを割り当てます。
 
-これで `⌃⌃` を押すと cmux が前面に出ます。cmux が前面にあるときにもう一度押すと隠れることを確認してください。
+1. **Extensions** → **+** → **Add Script Directory** で `~/.config/raycast/scripts` を追加する（Finder で `⌘⇧.` を押すと隠しフォルダが見える）
+2. **Extensions** に出てくる **Toggle cmux** を選ぶ
+3. **Hotkey** 欄をクリックし、`Control` を 2 回すばやく押す（`⌃⌃` と表示される）
+4. 初めて隠すときに「Raycast が System Events を操作する許可」を求められるので、許可する
+
+`⌃⌃` を押すと cmux が前面に出て、cmux が前面にあるときにもう一度押すと隠れます。
 
 - cmux を最大化（**Window Management** の **Maximize** や、ウィンドウの緑ボタンを Option 押しで）してから隠して戻しても、大きさは保たれます
 - フォーカスが外れたときに自動で隠す動作と、表示時のアニメーションはありません

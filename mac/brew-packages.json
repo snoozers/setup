@@ -109,7 +109,13 @@
       "utilities": [
         {
           "name": "raycast",
-          "description": "Launcher (cmux hotkey, window management, clipboard history)"
+          "description": "Launcher (cmux hotkey, window management, clipboard history)",
+          "configs": [
+            {
+              "source": "raycast/toggle-cmux.sh",
+              "target": "~/.config/raycast/scripts/toggle-cmux.sh"
+            }
+          ]
         },
         {
           "name": "xbar",
