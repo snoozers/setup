@@ -61,7 +61,8 @@ unfocused-split-fill = #000000
 # フォント・カーソル
 # -----------------------------------------------------------------------------
 # brew install --cask font-meslo-lg-nerd-font でインストール
-font-family = MesloLGS Nerd Font
+font-family = ""
+font-family = "Menlo"
 font-size = 16
 
 # 点滅しないブロックカーソル
