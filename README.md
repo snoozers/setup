@@ -142,10 +142,10 @@ Raycast の設定そのものはファイルで管理できません（設定の
 
 `make install` で Raycast を入れたあと、以下を手動で設定します。設定画面は Raycast を開いて `⌘,` で表示します。
 
-Raycast は Rectangle（ウィンドウ配置）と Clipy（クリップボード履歴）の代わりです。これらは `brew-packages.json` から外しましたが、インストール済みのものは自動では消えません。Raycast の設定が終わったら、手動でアンインストールしてください。
+Raycast は Rectangle（ウィンドウ配置）・Clipy（クリップボード履歴）・AltTab（ウィンドウの切り替え）の代わりです。以前の環境からこれらが残っている場合は、Raycast の設定が終わったらアンインストールしてください。
 
 ```bash
-brew uninstall --cask rectangle clipy
+brew uninstall --cask rectangle clipy alt-tab
 ```
 
 ### 1. 初期設定
@@ -192,12 +192,10 @@ Rectangle の既定のキー割り当てが再現されます。主なものは�
 3. **Keep history for** を `3 Months` にする（無料版で選べる最長。6 か月以上は Pro）
 4. パスワードマネージャーなど、履歴に残したくないアプリを **Disabled Applications** に追加する
 
-### 5. ウィンドウの切り替え（AltTab の代わりを試す）
+### 5. ウィンドウの切り替え（AltTab の置き換え）
 
-AltTab を外すかどうかは、以下を試してから決めます（決めるまでは AltTab を残します）。
-
-1. **Extensions** → **Switch Windows** に Hotkey（例：`⌥Tab`）を割り当てる
-2. **Extensions** → **Window Management** → **Focus Next App Window**（同じアプリの次のウィンドウ）に Hotkey を割り当てる
+1. **Extensions** → **Switch Windows** の **Hotkey** に `⌥Tab` を割り当てる
+2. 必要なら **Extensions** → **Window Management** → **Focus Next App Window**（同じアプリの次のウィンドウ）にも Hotkey を割り当てる
 
 
 ## brew-packages.json の構造
@@ -295,7 +293,6 @@ Cask は以下のカテゴリに分類されています：
 - Raycast: ランチャー（cmux の呼び出し・ウィンドウ配置・クリップボード履歴。[Raycast の設定](#raycast-の設定手動) を参照）
 - xbar: メニューバーカスタマイズ
 - Stats: システムモニター
-- Alt-Tab: Windowsスタイルのウィンドウスイッチャー
 - VoiceInk: 音声書き起こしユーティリティ
 
 **productivity** - 生産性ツール

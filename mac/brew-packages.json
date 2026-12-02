@@ -126,10 +126,6 @@
           "description": "System monitor"
         },
         {
-          "name": "alt-tab",
-          "description": "Windows-style window switcher"
-        },
-        {
           "name": "voiceink",
           "description": "Voice transcription utility"
         }
