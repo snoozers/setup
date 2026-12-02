@@ -121,7 +121,8 @@ mac/
 | 項目 | 設定 |
 |---|---|
 | テーマ | Solarized Dark（`palette` などで指定） |
-| 透過 | `background-opacity = 0.8` / `background-blur = 2` |
+| 透過 | `background-opacity = 0.85` / `background-blur = 2` |
+| 分割ペイン | `unfocused-split-opacity = 0.5` / `unfocused-split-fill = #000000`（非アクティブなペインを暗くする） |
 | フォント | MesloLGS Nerd Font 16（`brew install --cask font-meslo-lg-nerd-font`） |
 | Option キー | `macos-option-as-alt = true`（Alt として扱う） |
 | Shift+Return | `keybind = shift+enter=text:\n`（改行を送信） |
