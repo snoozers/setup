@@ -79,10 +79,6 @@
       ],
       "communication": [
         {
-          "name": "slack",
-          "description": "Team communication platform"
-        },
-        {
           "name": "zoom",
           "description": "Video conferencing"
         }

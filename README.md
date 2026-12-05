@@ -282,7 +282,6 @@ Cask は以下のカテゴリに分類されています：
 - Google Chrome
 
 **communication** - コミュニケーションツール
-- Slack: チームコミュニケーション
 - Zoom: ビデオ会議
 
 **utilities** - ユーティリティ
