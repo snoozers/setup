@@ -67,18 +67,6 @@
           ]
         },
         {
-          "name": "postman",
-          "description": "API development platform"
-        },
-        {
-          "name": "dbeaver-community",
-          "description": "Database management tool"
-        },
-        {
-          "name": "stoplight-studio",
-          "description": "API design tool"
-        },
-        {
           "name": "claude-code",
           "description": "AI-powered coding assistant"
         }
@@ -87,13 +75,6 @@
         {
           "name": "google-chrome",
           "description": "Web browser"
-        },
-        {
-          "name": "firefox",
-          "description": "Web browser",
-          "options": [
-            "--language=ja"
-          ]
         }
       ],
       "communication": [
@@ -116,10 +97,6 @@
               "target": "~/.config/raycast/scripts/toggle-cmux.sh"
             }
           ]
-        },
-        {
-          "name": "xbar",
-          "description": "Menu bar customization"
         },
         {
           "name": "stats",

@@ -276,14 +276,10 @@ Cask は以下のカテゴリに分類されています：
 - Docker: コンテナプラットフォーム
 - Visual Studio Code: コードエディタ
 - cmux: AIコーディングエージェント向けのGhosttyベースのターミナル（設定ファイルも配置）
-- Postman: API開発プラットフォーム
-- DBeaver: データベース管理ツール
-- Stoplight Studio: API設計ツール
 - Claude Code: AI駆動コーディングアシスタント
 
 **browsers** - Webブラウザ
 - Google Chrome
-- Firefox
 
 **communication** - コミュニケーションツール
 - Slack: チームコミュニケーション
@@ -291,7 +287,6 @@ Cask は以下のカテゴリに分類されています：
 
 **utilities** - ユーティリティ
 - Raycast: ランチャー（cmux の呼び出し・ウィンドウ配置・クリップボード履歴。[Raycast の設定](#raycast-の設定手動) を参照）
-- xbar: メニューバーカスタマイズ
 - Stats: システムモニター
 - VoiceInk: 音声書き起こしユーティリティ
 
