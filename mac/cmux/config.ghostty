@@ -87,3 +87,7 @@ keybind = alt+right=esc:f
 # -----------------------------------------------------------------------------
 # マウス操作をアプリ（vim など）に渡す
 mouse-reporting = true
+
+# 選択したテキストを自動でシステムのクリップボードへコピーする
+# （macOS では true だとシステムのクリップボードに入らないため clipboard を指定）
+copy-on-select = clipboard
