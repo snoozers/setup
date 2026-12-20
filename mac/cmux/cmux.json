@@ -22,6 +22,15 @@
     "matchTerminalBackground": true
   },
 
+  "browser": {
+    // 認証情報を cmux に入れないため、cmux 内ブラウザはローカルの閲覧専用にする。
+    // ローカルファイルのリンクはこの設定と関係なく cmux で開く。
+    // ターミナルの http(s) リンクは、ここに挙げたローカルホストだけを cmux で開き、それ以外は OS のデフォルトブラウザで開く
+    "hostsToOpenInEmbeddedBrowser": ["localhost", "*.localhost", "127.0.0.1", "::1", "0.0.0.0"],
+    // cmux 内ブラウザでクリックした https リンクも外部ブラウザへ（ログイン画面はほぼ https のため）
+    "urlsToAlwaysOpenExternally": ["https://*"]
+  },
+
   "shortcuts": {
     "bindings": {
       // Cmd+T で新規サーフェス（タブ）
