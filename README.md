@@ -131,6 +131,9 @@ mac/
 | Option+← / → | `keybind = alt+left=esc:b` / `alt+right=esc:f`（単語移動） |
 | Cmd+T | `newSurface`（新規タブ。既定値と同じ） |
 | タイトルバー | `app.minimalMode = true` で非表示 |
+| cmux-cua スキル | `env = CMUX_COMPUTER_USE_INSTALL_GLOBAL_SKILL=1`（Claude Code・Codex へ自動でリンク） |
+
+cmux-cua スキルを入れたくない PC では、`make install` の前に `~/.zshrc_local` へ `export CMUX_COMPUTER_USE_INSTALL_GLOBAL_SKILL=0` を書きます（[dotfiles](https://github.com/snoozers/dotfiles) の `.zshrc` が読み込みます）。
 
 ## Raycast の設定（手動）
 

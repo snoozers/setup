@@ -91,3 +91,7 @@ mouse-reporting = true
 # 選択したテキストを自動でシステムのクリップボードへコピーする
 # （macOS では true だとシステムのクリップボードに入らないため clipboard を指定）
 copy-on-select = clipboard
+
+# cmux 同梱の cmux-cua スキルを ~/.claude/skills（Codex は ~/.agents/skills）へ自動でリンクする。
+# 変更は cmux の再起動後に効く。この行がないと、cmux で claude / codex を起動したときにリンクが消える
+env = CMUX_COMPUTER_USE_INSTALL_GLOBAL_SKILL=1
