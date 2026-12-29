@@ -31,6 +31,18 @@
     "urlsToAlwaysOpenExternally": ["https://*"]
   },
 
+  "notifications": {
+    // Claude Code の通知は dotfiles の claude/cmux-state/claude_state.py が出すので、cmux 標準の通知は消す。
+    // 監視が止まっているとき・スクリプトがない PC では、標準の通知をそのまま通す
+    "hooks": [
+      {
+        "id": "claude-state",
+        "command": "f=\"$HOME/dotfiles/claude/cmux-state/cmux-notify-filter.sh\"; if [ -x \"$f\" ]; then \"$f\"; else cat; fi",
+        "timeoutSeconds": 5
+      }
+    ]
+  },
+
   "shortcuts": {
     "bindings": {
       // Cmd+T で新規サーフェス（タブ）
