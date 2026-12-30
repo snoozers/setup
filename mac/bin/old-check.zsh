@@ -26,6 +26,8 @@ REBUILDABLE='(^|/)(node_modules|\.next|out|dist|build|DerivedData|xcuserdata|\.D
 
 # 呼び出し元の git の指定を引き継がない
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
+# 日本語のファイル名を、記号に置き換えずに出させる（このスクリプトの中だけの指定）
+export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.quotePath GIT_CONFIG_VALUE_0=false
 export GIT_OPTIONAL_LOCKS=0 GIT_TERMINAL_PROMPT=0
 export GIT_SSH_COMMAND='ssh -o BatchMode=yes -o ConnectTimeout=10'
 
@@ -149,7 +151,11 @@ check_repository() {
 # 作業中の変更と、git が無視しているファイル。worktree ごと
 check_worktree() {
     local dir=$1 name="$(tilde "$1")" changes ignored
-    if ! changes="$(git -C "$dir" status --porcelain --ignored --untracked-files=normal --ignore-submodules=none 2>/dev/null)"; then
+    # 作業中のファイルを持たないリポジトリ（bare）には、調べるものがない
+    [ "$(git -C "$dir" rev-parse --is-bare-repository 2>/dev/null)" = true ] && return
+    # 読めないフォルダーは、警告が出るだけで成功として終わるので、警告も失敗とみなす
+    if ! changes="$(git -C "$dir" status --porcelain --ignored --untracked-files=normal --ignore-submodules=none 2>"$TMP/status.err")" \
+        || [ -s "$TMP/status.err" ]; then
         UNKNOWN+=("$name"$'\t'"コミットしていない変更があるかを調べられません")
         return
     fi

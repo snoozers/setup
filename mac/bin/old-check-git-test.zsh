@@ -32,9 +32,9 @@ new_repo() {
 # 引数1: 名前、引数2: 出るはずの文（空なら、何も出ないはず）、引数3: 説明
 expect() {
     local before after out
-    before="$(find "$HOME" -type f -exec shasum {} + | sort)"
+    before="$(find "$HOME" -type f -exec shasum {} + 2>/dev/null | sort)"
     out="$(PATH="$ROOT/bin:$PATH" SETUP_DIR="$SETUP_DIR" zsh "$SETUP_DIR/bin/old-check.zsh" 2>&1)"
-    after="$(find "$HOME" -type f -exec shasum {} + | sort)"
+    after="$(find "$HOME" -type f -exec shasum {} + 2>/dev/null | sort)"
     if [ "$before" != "$after" ]; then
         echo "  ✖ $3（リポジトリが変わった）"; FAILED+=1
     elif { [ -n "$2" ] && grep -qF -- "$2" <<< "$out" } || { [ -z "$2" ] && grep -qF '見つかりませんでした（リポジトリ 1 個）' <<< "$out" }; then
@@ -42,7 +42,7 @@ expect() {
     else
         echo "  ✖ $3"; FAILED+=1; echo "$out" | sed 's/^/      /'
     fi
-    command rm -rf "$HOME/$1" "$HOME/$1-wt"
+    command rm -rf "$HOME/$1" "$HOME/$1-wt" 2>/dev/null
 }
 
 new_repo pushed
@@ -71,10 +71,14 @@ new_repo tag-pushed; git -C "$HOME/tag-pushed" tag -a v1 -m v1; git -C "$HOME/ta
 expect tag-pushed "" "push 済みの tag は出さない"
 
 new_repo lib; new_repo parent
-git -C "$HOME/parent" -c protocol.file.allow=always submodule --quiet add "$ROOT/remote/lib.git" sub
+git -C "$HOME/parent" -c protocol.file.allow=always submodule --quiet add "$ROOT/remote/lib.git" 部品
 commit "$HOME/parent" submodule; git -C "$HOME/parent" push -q origin HEAD:main
-command rm -rf "$HOME/lib"; commit "$HOME/parent/sub" lost
-expect parent "~/parent/sub" "submodule の中の push していないコミットを出す"
+command rm -rf "$HOME/lib"; commit "$HOME/parent/部品" lost
+expect parent "push していないコミット 1 件" "submodule の中の push していないコミットを出す"
+
+new_repo locked; mkdir "$HOME/locked/data"; touch "$HOME/locked/data/a"; chmod 000 "$HOME/locked/data"
+expect locked "結果は不完全です" "リポジトリの中に読めないフォルダーがあれば、不完全と言う"
+[ ! -d "$HOME/locked" ] || { chmod 700 "$HOME/locked/data"; command rm -rf "$HOME/locked" }
 
 git init -q -b main "$HOME/empty-repo"; touch "$HOME/empty-repo/a"
 expect empty-repo "push 先がありません" "コミットも push 先もないリポジトリを出す"

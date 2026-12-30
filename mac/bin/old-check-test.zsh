@@ -29,10 +29,13 @@ g="$2/.git"; shift 2
 case "$1 $2" in
     "ls-remote --get-url") cat "$g/origin" 2>/dev/null || echo origin ;;
     "ls-remote --refs") [ ! -e "$g/offline" ] && printf 'aaa\trefs/heads/main\n' || exit 128 ;;
+    "rev-parse --is-bare-repository") [ -e "$g/bare" ] && echo true || echo false ;;
     "rev-parse "*) [ ! -e "$g/broken" ] && echo "$g" || exit 128 ;;
     "worktree list") echo "worktree ${g%/.git}"; echo "HEAD aaa"; cat "$g/worktrees" 2>/dev/null ;;
     "stash list") [ ! -e "$g/no-stash" ] || exit 1; cat "$g/stash" 2>/dev/null ;;
-    "status --porcelain") [ ! -e "$g/no-status" ] || exit 128; cat "$g/status" 2>/dev/null ;;
+    "status --porcelain") [ ! -e "$g/no-status" ] || exit 128
+        [ ! -e "$g/warn-status" ] || echo "warning: could not open directory 'data/': Permission denied" >&2
+        cat "$g/status" 2>/dev/null ;;
     "ls-files -s") cat "$g/index" 2>/dev/null ;;
     "for-each-ref "*) cat "$g/tags" 2>/dev/null ;;
     "log "*) cat "$g/log" 2>/dev/null ;;
@@ -148,11 +151,13 @@ shows "GitHub と比べられない: 不完全と言う" "結果は不完全で�
 hides "GitHub と比べられない: 見つからなかったとは言わない" "見つかりませんでした"
 new_home broken; repo app app; touch "$HOME_DIR/app/.git/broken"; run
 shows "読めないリポジトリ: 知らせる" "git のリポジトリとして読めません"
-for name in no-status no-stash; do
+for name in no-status warn-status no-stash; do
     new_home $name; repo app app; touch "$HOME_DIR/app/.git/$name"; run
     assert "$name: 0 以外で終わる" test $RC -ne 0
     hides "$name: 見つからなかったとは言わない" "見つかりませんでした"
 done
+new_home bare; repo app app; touch "$HOME_DIR/app/.git"/{bare,no-status}; run
+assert "作業中のファイルを持たないリポジトリは、不完全にしない" test $RC -eq 0
 new_home forbidden; repo app forbidden; run
 assert "読めるかを確かめられない: 0 以外で終わる" test $RC -ne 0
 new_home locked; repo app app; mkdir "$HOME_DIR/secret"; chmod 000 "$HOME_DIR/secret"; run; chmod 700 "$HOME_DIR/secret"
