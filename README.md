@@ -30,7 +30,7 @@ make dry-run
 
 - インストール済みのパッケージ → `Already installed (skip)`
 - 未インストールのパッケージ → `Would install`
-- Homebrew 以外（.dmg など）で `/Applications` に入っているアプリ → 警告を表示し、インストールをスキップ（設定ファイルは配置する）
+- Homebrew 以外（.dmg など）で入れたアプリやフォント → 警告を表示し、インストールをスキップ（設定ファイルは配置する）
 - 設定ファイル → `Would link`（既にリンク済みなら何もしない）
 
 ### インタラクティブインストール
@@ -69,6 +69,8 @@ make install-cask
 make test
 ```
 
+`make install-test` は、インストール処理そのもののテストです。仮の HOME と偽の `brew` を使うので、この PC には何も入りません。
+
 ### ログの確認
 
 ```bash
@@ -99,6 +101,7 @@ mac/
 │   ├── select-packages.zsh # パッケージ選択スクリプト
 │   ├── update.zsh          # 更新スクリプト
 │   ├── test.zsh            # テストスクリプト
+│   ├── install-test.zsh    # インストール処理のテスト
 │   ├── func.zsh            # 共通関数ライブラリ
 │   └── logo.zsh            # ロゴ表示スクリプト
 ├── logs/                   # ログファイル
@@ -246,7 +249,8 @@ brew-packages.json は以下の構造になっています：
 {
   "name": "新しいアプリ",
   "description": "アプリの説明",
-  "options": ["--オプション"]  // オプション（省略可能）
+  "options": ["--オプション"],  // オプション（省略可能）
+  "password": true  // 管理者のパスワードを聞かれるもの（省略可能）。最初にまとめて入れる
 }
 ```
 
@@ -291,6 +295,7 @@ Cask は以下のカテゴリに分類されています：
 - Raycast: ランチャー（cmux の呼び出し・ウィンドウ配置・クリップボード履歴。[Raycast の設定](#raycast-の設定手動) を参照）
 - Stats: システムモニター
 - VoiceInk: 音声書き起こしユーティリティ
+- MesloLGS NF: Powerlevel10k 用のフォント
 
 **productivity** - 生産性ツール
 - Notion: オールインワンワークスペース

@@ -23,6 +23,11 @@ source "$SETUP_DIR/bin/func.zsh"
 declare -i SUCCESS_COUNT=0
 declare -i FAILED_COUNT=0
 declare -i SKIPPED_COUNT=0
+FAILURES=()  # 「名前<TAB>理由」
+
+# テストから差し替えられるようにする
+BREW_BIN="${BREW_BIN:-/opt/homebrew/bin/brew}"
+APPS_DIR="${APPS_DIR:-/Applications}"
 
 # 処理開始メッセージを表示
 # 引数: メッセージ
@@ -71,7 +76,12 @@ check_requirements() {
     echo ""
 
     # Homebrewのチェック
-    if ! has "brew"; then
+    if ! has "brew" && [ -x "$BREW_BIN" ]; then
+        e_error "Homebrew は入っていますが、このターミナルから使えません"
+        echo "  次を打ってから、もう一度 make install"
+        echo "  eval \"\$($BREW_BIN shellenv zsh)\""
+        ((missing++))
+    elif ! has "brew"; then
         e_error "Homebrew is not installed"
         echo "  Please install Homebrew first:"
         echo "  /bin/bash -c \"\$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\""
@@ -120,17 +130,20 @@ check_requirements() {
 # 処理完了状態を記録してメッセージを表示
 # 引数1: 終了ステータス (0=成功, それ以外=失敗)
 # 引数2: ラベル
+# 引数3: 失敗の理由（オプション）
 finish() {
     local exit_status=$1
     local label=$2
+    local reason="${3:-くわしくはログを見てください}"
     if [ $exit_status -eq 0 ]; then
         e_process_done "$label"
         ((SUCCESS_COUNT++))
     else
         e_process_fail "$label"
         ((FAILED_COUNT++))
+        FAILURES+=("$label"$'\t'"$reason")
         # エラーログに追記
-        echo "[$(date '+%Y-%m-%d %H:%M:%S')] Failed: $label (exit code: $exit_status)" >> "$ERROR_LOG_FILE"
+        echo "[$(date '+%Y-%m-%d %H:%M:%S')] Failed: $label (exit code: $exit_status) $reason" >> "$ERROR_LOG_FILE"
     fi
 }
 
@@ -185,125 +198,156 @@ link_package_configs() {
     done
 }
 
-# Homebrew以外（.dmg など）でインストール済みのアプリを探す
-# cask の app 名（brew info から取得）が /Applications にあれば、そのパスを出力する
+# Homebrew以外（.dmg など）で入れたアプリやフォントを探す
+# cask の app・font 名（brew info から取得）が決まった場所にあれば、そのパスを出力する
 # 引数: cask名
-find_unmanaged_app() {
-    local pkg=$1
-    brew info --cask --json=v2 "$pkg" 2>/dev/null \
-        | jq -r '.casks[0].artifacts[]? | .app? // empty | .[] | strings' \
-        | while read -r app; do
-            if [ -d "/Applications/$app" ]; then
-                echo "/Applications/$app"
+find_unmanaged() {
+    local kind name dir
+    brew info --cask --json=v2 "$1" 2>/dev/null \
+        | jq -r '.casks[0].artifacts[]? | to_entries[] | select(.key == "app" or .key == "font") | .key as $k | .value[]? | strings | "\($k)\t\(.)"' \
+        | while IFS=$'\t' read -r kind name; do
+            [ "$kind" = app ] && dir="$APPS_DIR" || dir="$HOME/Library/Fonts"
+            if [ -e "$dir/$name" ]; then
+                echo "$dir/$name"
                 return
             fi
         done
 }
 
-# Homebrew Formulaのインストール
-# brew-packages.jsonからformulaパッケージを読み込み、選択されているものをインストール
-install_formula() {
-    if [ "$SKIP_UPDATE" = false ]; then
-        start '[brew] HomeBrewアップデート'
-        if [ "$DRY_RUN" = true ]; then
-            echo "[DRY-RUN] Would run: brew update"
-            e_process_done '[brew] HomeBrewアップデート'
-        else
-            brew update > /dev/null 2>&1
-            local exit_code=$?
-            if [ $exit_code -eq 0 ]; then
-                e_process_done '[brew] HomeBrewアップデート'
-            else
-                e_process_fail '[brew] HomeBrewアップデート'
-                # エラーログに追記
-                echo "[$(date '+%Y-%m-%d %H:%M:%S')] Failed: [brew] HomeBrewアップデート (exit code: $exit_code)" >> "$ERROR_LOG_FILE"
-            fi
-        fi
+# brew の出力から、失敗の理由を 1 行にする
+# 引数: 出力を書いたファイル
+failure_reason() {
+    if grep -q '^sudo:' "$1"; then
+        echo "管理者のパスワードが入力されませんでした"
+    elif grep -qE '^curl:|Download failed' "$1"; then
+        echo "ダウンロードに失敗しました"
+    else
+        grep -m1 '^Error:' "$1" || echo "くわしくはログを見てください"
+    fi
+}
+
+# Homebrew を最新にする。失敗してもインストールは続ける
+update_homebrew() {
+    [ "$SKIP_UPDATE" = false ] || return
+    local label='[brew] HomeBrewアップデート'
+    start "$label"
+    if [ "$DRY_RUN" = true ]; then
+        echo "[DRY-RUN] Would run: brew update"
+        e_process_done "$label"
+    elif brew update >> "$INSTALL_LOG_FILE" 2>&1; then
+        e_process_done "$label"
+    else
+        e_process_fail "$label"
+        echo "  更新できませんでしたが、インストールは続けます"
+        echo "[$(date '+%Y-%m-%d %H:%M:%S')] Failed: $label" >> "$ERROR_LOG_FILE"
+    fi
+}
+
+# 入れる順に「formula<TAB>JSON」「cask<TAB>JSON」を出力する
+# 管理者のパスワードが要る cask を最初にし、あとは席を離れられるようにする
+list_packages() {
+    jq -r --arg category "$CATEGORY" '
+        [.cask.groups[][] | {type: "cask", item: .}] as $casks
+        | [.formula.packages[] | {type: "formula", item: .}] as $formulae
+        | ($casks | map(select(.item.password))) + $formulae + ($casks | map(select(.item.password | not)))
+        | .[] | select($category == "" or .type == $category)
+        | "\(.type)\t\(.item | tojson)"' "$PACKAGES_JSON"
+}
+
+# パッケージを 1 つ入れて、設定ファイルを配置する
+# 引数1: formula か cask、引数2: パッケージのJSON、引数3: 進み具合の表示（[1/20]）
+install_package() {
+    local type=$1 item=$2 progress=$3
+    local pkg="$(jq -r '.name' <<< "$item")"
+    local label="$progress $pkg"
+    local -a options=(${(f)"$(jq -r '.options // [] | .[]' <<< "$item")"})
+    [ "$type" = cask ] && options=(--cask $options)
+
+    start "$label"
+    local unmanaged=""
+    # dry-run でも本番と同じ判定（インストール済みならスキップ）を行う
+    if grep -qxF -- "$pkg" <<< "$INSTALLED[$type]"; then
+        [ "$DRY_RUN" = true ] && echo "[DRY-RUN] Already installed (skip): $pkg"
+        log_to_file "Already installed: $pkg"
+        ((SKIPPED_COUNT++))
+        e_process_done "$label"
+    elif [ "$type" = cask ] && unmanaged="$(find_unmanaged "$pkg")" && [ -n "$unmanaged" ]; then
+        # Homebrew以外で入れたものがあると brew install が失敗するため、インストールを飛ばす
+        echo ""
+        e_warning "$pkg: $unmanaged は Homebrew 以外でインストールされています。インストールをスキップします"
+        log_to_file "Skipped (installed outside Homebrew): $pkg ($unmanaged)"
+        ((SKIPPED_COUNT++))
+        e_process_done "$label"
+    elif [ "$DRY_RUN" = true ]; then
+        echo "[DRY-RUN] Would install: $pkg"
+        ((SUCCESS_COUNT++))
+        e_process_done "$label"
+    else
+        local output="$(mktemp)"
+        brew install $options "$pkg" > "$output" 2>&1
+        local exit_code=$?
+        cat "$output" >> "$INSTALL_LOG_FILE"
+        finish $exit_code "$label" "$(failure_reason "$output")"
+        command rm -f "$output"
+        # インストールに失敗した場合は設定ファイルを配置しない
+        [ $exit_code -eq 0 ] || return
     fi
 
-    jq -c '.formula.packages[]' "$PACKAGES_JSON" | while read -r item; do
-        local pkg=$(echo "$item" | jq -r '.name')
+    link_package_configs "$item"
+}
 
-        # パッケージが選択されているかチェック
-        if ! is_package_selected "formula" "$pkg"; then
-            log_to_file "Skipped (not selected): $pkg"
-            continue
-        fi
+# 選ばれているパッケージを順に入れる
+install_packages() {
+    local line type item
+    local -a targets
+    local -i index=0 password_left=0
+    typeset -gA INSTALLED
+    INSTALLED[formula]="$(brew list --formula)"
+    INSTALLED[cask]="$(brew list --cask)"
 
-        start "[brew] $pkg"
-        # dry-run でも本番と同じ判定（インストール済みならスキップ）を行う
-        if brew list --formula | grep -q "^${pkg}\$"; then
-            [ "$DRY_RUN" = true ] && echo "[DRY-RUN] Already installed (skip): $pkg"
-            log_to_file "Already installed: $pkg"
-            ((SKIPPED_COUNT++))
-            e_process_done "[brew] $pkg"
-        elif [ "$DRY_RUN" = true ]; then
-            echo "[DRY-RUN] Would install: $pkg"
-            e_process_done "[brew] $pkg"
-            ((SUCCESS_COUNT++))
+    for line in ${(f)"$(list_packages)"}; do
+        type="${line%%$'\t'*}" item="${line#*$'\t'}"
+        if is_package_selected "$type" "$(jq -r '.name' <<< "$item")"; then
+            targets+=("$line")
+            if jq -e '.password' <<< "$item" >/dev/null && ! grep -qxF -- "$(jq -r '.name' <<< "$item")" <<< "$INSTALLED[$type]"; then
+                password_left+=1
+            fi
         else
-            brew install "$pkg" > /dev/null 2>&1
-            local exit_code=$?
-            finish $exit_code "[brew] $pkg"
-            # インストールに失敗した場合は設定ファイルを配置しない
-            [ $exit_code -ne 0 ] && continue
+            log_to_file "Skipped (not selected): $(jq -r '.name' <<< "$item")"
         fi
+    done
 
-        link_package_configs "$item"
+    if (( password_left )) && [ "$DRY_RUN" != true ]; then
+        echo "・ はじめに、管理者のパスワードを $password_left 回ほど聞かれます。それまで席を離れないでください"
+    fi
+    echo "・ くわしい記録: $INSTALL_LOG_FILE"
+    echo ""
+
+    for line in $targets; do
+        index+=1
+        type="${line%%$'\t'*}" item="${line#*$'\t'}"
+        if (( password_left )) && ! jq -e '.password' <<< "$item" >/dev/null; then
+            [ "$DRY_RUN" = true ] || echo "・ ここから先は、席を離れてかまいません"
+            password_left=0
+        fi
+        install_package "$type" "$item" "[$index/$#targets]"
     done
 }
 
-# Homebrew Caskのインストール
-# brew-packages.jsonからcaskパッケージを読み込み、選択されているものをインストール
-install_cask() {
-    jq -c '.cask.groups[] | .[]' "$PACKAGES_JSON" | while read -r item; do
-        local pkg=$(echo "$item" | jq -r '.name')
-        local options=$(echo "$item" | jq -r '.options // [] | join(" ")')
-        local display_name=$(echo "$pkg" | sed 's/google-chrome/chrome/; s/visual-studio-code/vscode/')
-
-        # パッケージが選択されているかチェック
-        if ! is_package_selected "cask" "$pkg"; then
-            log_to_file "Skipped (not selected): $pkg"
-            continue
-        fi
-
-        start "[brew cask] $display_name"
-        # dry-run でも本番と同じ判定（インストール済みならスキップ）を行う
-        local unmanaged_app=""
-        if brew list --cask | grep -q "^${pkg}\$"; then
-            [ "$DRY_RUN" = true ] && echo "[DRY-RUN] Already installed (skip): $pkg"
-            log_to_file "Already installed: $pkg"
-            ((SKIPPED_COUNT++))
-            e_process_done "[brew cask] $display_name"
-        elif unmanaged_app=$(find_unmanaged_app "$pkg") && [ -n "$unmanaged_app" ]; then
-            # Homebrew以外で入れたアプリがあると brew install が失敗するため、インストールを飛ばす
-            echo ""
-            e_warning "$pkg: $unmanaged_app は Homebrew 以外でインストールされています。インストールをスキップします"
-            log_to_file "Skipped (installed outside Homebrew): $pkg ($unmanaged_app)"
-            ((SKIPPED_COUNT++))
-            e_process_done "[brew cask] $display_name"
-        elif [ "$DRY_RUN" = true ]; then
-            if [ -n "$options" ]; then
-                echo "[DRY-RUN] Would install: $pkg $options"
-            else
-                echo "[DRY-RUN] Would install: $pkg"
-            fi
-            e_process_done "[brew cask] $display_name"
-            ((SUCCESS_COUNT++))
-        else
-            if [ -n "$options" ]; then
-                brew install --cask "$pkg" $options > /dev/null 2>&1
-            else
-                brew install --cask "$pkg" > /dev/null 2>&1
-            fi
-            local exit_code=$?
-            finish $exit_code "[brew cask] $display_name"
-            # インストールに失敗した場合は設定ファイルを配置しない
-            [ $exit_code -ne 0 ] && continue
-        fi
-
-        link_package_configs "$item"
+# 失敗したものと、次にすることを表示する
+show_result() {
+    if [ $FAILED_COUNT -eq 0 ]; then
+        [ "$DRY_RUN" = true ] || e_success "すべて入りました"
+        return 0
+    fi
+    e_error "$FAILED_COUNT 件が失敗しました。ほかは入っています"
+    local failure
+    for failure in $FAILURES; do
+        echo "  ${failure%%$'\t'*}: ${failure#*$'\t'}"
     done
+    echo "→ もう一度 make install（入っているものは飛ばします）"
+    echo "→ 同じものがまた失敗したら、そのまま先へ進めます。理由は make show-install-logs"
+    return 1
 }
 
 # メイン処理
@@ -409,16 +453,9 @@ main() {
     echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
     echo ""
 
-    # カテゴリに応じてインストール
-    if [ -z "$CATEGORY" ] || [ "$CATEGORY" = "formula" ]; then
-        install_formula
-        echo ""
-    fi
-
-    if [ -z "$CATEGORY" ] || [ "$CATEGORY" = "cask" ]; then
-        install_cask
-        echo ""
-    fi
+    update_homebrew
+    install_packages
+    echo ""
 
     echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
     echo "📊 Installation Summary"
@@ -428,6 +465,7 @@ main() {
     echo "  ⏭  Skipped: $SKIPPED_COUNT"
     echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
     echo ""
+    show_result
 }
 
 # メイン処理の実行

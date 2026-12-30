@@ -45,8 +45,9 @@
     "groups": {
       "development": [
         {
-          "name": "docker",
-          "description": "Container platform"
+          "name": "docker-desktop",
+          "description": "Container platform",
+          "password": true
         },
         {
           "name": "visual-studio-code",
@@ -80,7 +81,8 @@
       "communication": [
         {
           "name": "zoom",
-          "description": "Video conferencing"
+          "description": "Video conferencing",
+          "password": true
         }
       ],
       "utilities": [
@@ -101,6 +103,10 @@
         {
           "name": "voiceink",
           "description": "Voice transcription utility"
+        },
+        {
+          "name": "font-meslo-for-powerlevel10k",
+          "description": "Terminal font (MesloLGS NF) for Powerlevel10k"
         }
       ],
       "productivity": [
