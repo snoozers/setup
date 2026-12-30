@@ -337,7 +337,10 @@ install_packages() {
 # 失敗したものと、次にすることを表示する
 show_result() {
     if [ $FAILED_COUNT -eq 0 ]; then
-        [ "$DRY_RUN" = true ] || e_success "すべて入りました"
+        if [ "$DRY_RUN" != true ]; then
+            e_success "すべて入りました"
+            echo "→ 次: はじめての PC なら、bash ~/dotfiles/bin/setup.sh"
+        fi
         return 0
     fi
     e_error "$FAILED_COUNT 件が失敗しました。ほかは入っています"
@@ -345,8 +348,12 @@ show_result() {
     for failure in $FAILURES; do
         echo "  ${failure%%$'\t'*}: ${failure#*$'\t'}"
     done
-    echo "→ もう一度 make install（入っているものは飛ばします）"
-    echo "→ 同じものがまた失敗したら、そのまま先へ進めます。理由は make show-install-logs"
+    if [ "$INTERACTIVE" = true ]; then
+        echo "→ もう一度 make install-interactive で、失敗したものを選ぶ"
+    else
+        echo "→ もう一度 make install（入っているものは飛ばします）"
+    fi
+    echo "→ 同じものがまた失敗したら、そのまま先（bash ~/dotfiles/bin/setup.sh）へ進めます。理由は make show-install-logs"
     return 1
 }
 
