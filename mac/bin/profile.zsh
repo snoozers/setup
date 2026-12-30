@@ -3,7 +3,7 @@
 # ファイル名: profile.zsh
 # 説明: 私用 PC だけに入れる設定を入れる。work では何も変更しない。
 #       人の操作が要るところで止まり、もう一度実行すると続きから進む
-# 依存: func.zsh, private/
+# 依存: profile-common.zsh, private/
 # 実行: make profile PROFILE=private|work / make profile-dry-run PROFILE=private|work
 # 終了コード: 0=済み・人の番 / 1=失敗・危険 / 2=PROFILE の指定が正しくない
 
@@ -13,19 +13,7 @@ if [ -z "$SETUP_DIR" ]; then
     exit 1
 fi
 
-source "$SETUP_DIR/bin/func.zsh"
-
-# AI が使う GitHub アカウントと、人のアカウント（コミットの作者）
-AI_LOGIN="snoozers-agent"
-HUMAN_LOGIN="snoozers"
-
-PRIVATE_DIR="$SETUP_DIR/private"
-MCP_JSON="$PRIVATE_DIR/mcp.json"
-SKILLS_DIR="$HOME/agent-skills"
-
-# 私用でだけ使うコマンド（コマンド名:Homebrew のパッケージ名）
-# uvx は MCP の aws-mcp、fnm は npx（MCP の drawio）に使う
-PRIVATE_TOOLS=(gh:gh aws:awscli uvx:uv fnm:fnm)
+source "$SETUP_DIR/bin/profile-common.zsh"
 
 declare -i FAILED=0 PLANNED=0
 
@@ -56,59 +44,12 @@ run() {
     fi
 }
 
-# ファイルに、まったく同じ行があるか
-has_line() {
-    [ -f "$1" ] && grep -qxF -- "$2" "$1"
-}
-
 # ファイルの末尾に追記する（末尾に改行がなければ補う）
 append() {
     if [ -s "$1" ] && [ -n "$(tail -c 1 "$1")" ]; then
         printf '\n' >> "$1" || return 1
     fi
     printf '%s\n' "$2" >> "$1"
-}
-
-# PROFILE は、コマンドラインで private か work を指定したときだけ受け付ける
-# （環境変数に残った値で、気づかずに私用の設定が入るのを防ぐ）
-require_profile() {
-    [ "$PROFILE_ORIGIN" = "command line" ] && [[ "$PROFILE" == (private|work) ]] && return
-    local target=profile
-    [ "$DRY_RUN" = true ] && target=profile-dry-run
-    echo "✖ 私用か会社用かを指定してください。何も変更していません"
-    next "私用の PC: make $target PROFILE=private"
-    next "会社の PC: make $target PROFILE=work"
-    exit 2
-}
-
-# gh のログインの状態を GH_JSON に読み込む。読めなければ空にする（「未ログイン」と混ぜない）
-load_gh() {
-    GH_JSON='{"hosts":{}}'
-    has gh || return 0
-    GH_JSON="$(gh auth status --json hosts 2>/dev/null | jq -ce 'select(.hosts | type == "object")' 2>/dev/null)"
-}
-
-# gh の状態: none（未ログイン）/ ok / expired（入り直しが要る）/ unknown（調べられない）
-gh_state() {
-    [ -n "$GH_JSON" ] || { echo unknown; return }
-    jq -r '
-        [.hosts["github.com"][]? | select(.active)][0] as $a
-        | if $a == null then "none"
-          elif $a.state == "success" then "ok"
-          elif ($a.error // "" | test("401")) then "expired"
-          else "unknown" end' <<< "$GH_JSON"
-}
-
-# gh に保存されているアカウント。引数に active を渡すと、使用中のものだけ
-gh_logins() {
-    jq -r --arg only "$1" '.hosts["github.com"][]? | select($only == "" or .active) | .login' <<< "$GH_JSON"
-}
-
-# git が github.com で使うアカウント名（パスワードの行は捨てる）
-git_login() {
-    printf 'protocol=https\nhost=github.com\n\n' \
-        | GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=/usr/bin/false SSH_ASKPASS=/usr/bin/false git credential fill 2>/dev/null \
-        | sed -n 's/^username=//p'
 }
 
 # 人の認証があると、AI が承認やマージをできてしまう。私用の設定を入れる前に止める
@@ -143,11 +84,7 @@ has_node() {
         fnm default >/dev/null 2>&1
         return
     fi
-    local dir
-    for dir in "$FNM_DIR" "${XDG_DATA_HOME:-$HOME/.local/share}/fnm" "$HOME/Library/Application Support/fnm" "$HOME/.fnm"; do
-        [ -n "$dir" ] && [ -e "$dir/aliases/default" ] && return
-    done
-    return 1
+    has_node_default
 }
 
 setup_tools() {
@@ -167,17 +104,15 @@ setup_tools() {
 }
 
 setup_git() {
-    local line="	path = $PRIVATE_DIR/gitconfig"
-    has_line "$HOME/.gitconfig" "$line" \
+    has_line "$HOME/.gitconfig" "$GITCONFIG_LINE" \
         || run "~/.gitconfig から private/gitconfig を読み込む" append "$HOME/.gitconfig" "[include]
-$line" || return
+$GITCONFIG_LINE" || return
     ok "git の作者と、SSH の URL の読み替え"
 }
 
 setup_shell() {
-    local line="source \"$PRIVATE_DIR/zshrc_local.zsh\""
-    has_line "$HOME/.zshrc_local" "$line" \
-        || run "~/.zshrc_local から private/zshrc_local.zsh を読み込む" append "$HOME/.zshrc_local" "$line" || return
+    has_line "$HOME/.zshrc_local" "$ZSHRC_LINE" \
+        || run "~/.zshrc_local から private/zshrc_local.zsh を読み込む" append "$HOME/.zshrc_local" "$ZSHRC_LINE" || return
     ok "シェルの設定（Claude Code の私用のプラグイン設定、fnm）"
 }
 
@@ -202,8 +137,8 @@ link() {
 }
 
 setup_cmux_state() {
-    local src="$HOME/dotfiles/claude/cmux-state" dest="$HOME/.claude/skills/cmux-state"
-    if [ -L "$dest" ] && [ "$(readlink "$dest")" = "$src" ]; then
+    local src="$CMUX_STATE_SRC" dest="$CMUX_STATE_LINK"
+    if is_link_to "$dest" "$src"; then
         :
     elif [ -e "$dest" ] || [ -L "$dest" ]; then
         bad "~/.claude/skills/cmux-state に、別のものがあります"
@@ -275,12 +210,7 @@ clone_repo() {
 # 自作の skill のリンク。すべて済んでいれば setup.sh を動かさない
 # （あとから変わったスクリプトが、ふだんの make profile で動くのを防ぐ）
 setup_skills() {
-    local -a skills=("$SKILLS_DIR"/*/SKILL.md(N:h))
-    local skill missing=""
-    for skill in $skills; do
-        [ "$(readlink "$HOME/.claude/skills/${skill:t}")" = "$skill" ] || missing=1
-    done
-    if (( $#skills )) && [ -z "$missing" ]; then
+    if skills_linked; then
         ok "自作の skill"
         return
     fi
@@ -297,7 +227,7 @@ setup_skills() {
     fi
 }
 
-require_profile
+if [ "$DRY_RUN" = true ]; then require_profile profile-dry-run; else require_profile profile; fi
 if [ "$PROFILE" = work ]; then
     ok "会社用です。私用の設定は入れません。何も変更していません"
     exit 0
@@ -330,5 +260,5 @@ elif [ "$DRY_RUN" = true ]; then
     next "入れるときは make profile PROFILE=private"
 else
     ok "私用の設定が入りました"
-    next "新しいターミナルを開くと、すべての設定が効きます"
+    next "次: 新しいターミナルを開き、make check PROFILE=private"
 fi

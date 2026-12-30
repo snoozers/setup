@@ -38,6 +38,8 @@ export PROFILE_ORIGIN          := $(origin PROFILE)
 	profile \
 	profile-dry-run \
 	profile-test \
+	check \
+	check-test \
 	old-check \
 	old-check-test \
 	old-check-git-test \
@@ -68,6 +70,9 @@ help: ##ヘルプ表示
 	@echo "  \033[36mmake profile\033[0m              私用の設定を入れる（work では何も入れない）"
 	@echo "  \033[36mmake profile-dry-run\033[0m      予定だけを表示"
 	@echo ""
+	@echo "\033[1;32m🧭 いまの状態と、次にやること（PROFILE=private か PROFILE=work を付ける）:\033[0m"
+	@echo "  \033[36mmake check\033[0m                この PC の状態を見て、次にやることを 1 つ出す（何も変えない）"
+	@echo ""
 	@echo "\033[1;32m📤 古い Mac を手放す前に:\033[0m"
 	@echo "  \033[36mmake old-check\033[0m            この Mac にしかないものを探す（何も変えない）"
 	@echo ""
@@ -75,6 +80,7 @@ help: ##ヘルプ表示
 	@echo "  \033[36mmake test\033[0m                 実行可否をチェック"
 	@echo "  \033[36mmake install-test\033[0m         インストール処理のテスト（この PC は変えない）"
 	@echo "  \033[36mmake profile-test\033[0m         私用の設定のテスト（この PC は変えない）"
+	@echo "  \033[36mmake check-test\033[0m           状態の確認のテスト（この PC は変えない）"
 	@echo ""
 	@echo "\033[1;32m🔧 メンテナンス:\033[0m"
 	@echo "  \033[36mmake update\033[0m               ツールの更新"
@@ -114,6 +120,12 @@ profile: ##私用の設定を入れる（PROFILE=private|work が必須）
 
 profile-dry-run: ##私用の設定の予定だけを表示（PROFILE=private|work が必須）
 	@DRY_RUN=true $(SHELL) $(SETUP_DIR)/bin/profile.zsh
+
+check: ##この PC の状態と、次にやることを表示（PROFILE=private|work が必須）
+	@$(SHELL) $(SETUP_DIR)/bin/check.zsh
+
+check-test: ##状態の確認を、仮の HOME と偽のコマンドでテスト
+	@$(SHELL) $(SETUP_DIR)/bin/check-test.zsh
 
 old-check: ##この Mac にしかないものを探す（何も変えない）
 	@$(SHELL) $(SETUP_DIR)/bin/old-check.zsh
