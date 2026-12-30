@@ -1,0 +1,9 @@
+# 私用 PC 専用の git の設定。
+# make profile PROFILE=private が、~/.gitconfig からこのファイルを読み込む設定を足す。
+[user]
+	name = snoozers
+	email = 49787185+snoozers@users.noreply.github.com
+# SSH の URL を HTTPS に読み替える（認証を gh に一本化する）
+[url "https://github.com/"]
+	insteadOf = git@github.com:
+	insteadOf = ssh://git@github.com/

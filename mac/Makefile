@@ -23,6 +23,10 @@ export INTERACTIVE             := false
 # 依存も一緒に入れるときの Homebrew の確認（y/n）を出さない
 export HOMEBREW_NO_ASK         := 1
 
+# 私用か会社用か（make profile PROFILE=private のように、コマンドラインで指定したときだけ有効）
+export PROFILE
+export PROFILE_ORIGIN          := $(origin PROFILE)
+
 # 擬似ターゲット（タスクターゲット）の宣言
 .PHONY: all \
 	help \
@@ -31,6 +35,9 @@ export HOMEBREW_NO_ASK         := 1
 	dry-run \
 	install-formula \
 	install-cask \
+	profile \
+	profile-dry-run \
+	profile-test \
 	install-test \
 	test \
 	update \
@@ -54,9 +61,14 @@ help: ##ヘルプ表示
 	@echo "  \033[36mmake install-formula\033[0m      Homebrew Formulaのみ"
 	@echo "  \033[36mmake install-cask\033[0m         Homebrew Caskのみ"
 	@echo ""
+	@echo "\033[1;32m👤 私用の PC だけの設定（PROFILE=private か PROFILE=work を付ける）:\033[0m"
+	@echo "  \033[36mmake profile\033[0m              私用の設定を入れる（work では何も入れない）"
+	@echo "  \033[36mmake profile-dry-run\033[0m      予定だけを表示"
+	@echo ""
 	@echo "\033[1;32m🧪 テストと確認:\033[0m"
 	@echo "  \033[36mmake test\033[0m                 実行可否をチェック"
 	@echo "  \033[36mmake install-test\033[0m         インストール処理のテスト（この PC は変えない）"
+	@echo "  \033[36mmake profile-test\033[0m         私用の設定のテスト（この PC は変えない）"
 	@echo ""
 	@echo "\033[1;32m🔧 メンテナンス:\033[0m"
 	@echo "  \033[36mmake update\033[0m               ツールの更新"
@@ -90,6 +102,15 @@ install-cask: ##Homebrew Caskのみインストール
 
 update: ##開発ツールの更新
 	@$(SHELL) $(SETUP_DIR)/bin/update.zsh
+
+profile: ##私用の設定を入れる（PROFILE=private|work が必須）
+	@$(SHELL) $(SETUP_DIR)/bin/profile.zsh
+
+profile-dry-run: ##私用の設定の予定だけを表示（PROFILE=private|work が必須）
+	@DRY_RUN=true $(SHELL) $(SETUP_DIR)/bin/profile.zsh
+
+profile-test: ##私用の設定を、仮の HOME と偽のコマンドでテスト
+	@$(SHELL) $(SETUP_DIR)/bin/profile-test.zsh
 
 install-test: ##インストール処理を、仮の HOME と偽の brew でテスト
 	@$(SHELL) $(SETUP_DIR)/bin/install-test.zsh

@@ -1,0 +1,15 @@
+{
+  "aws-mcp": {
+    "type": "stdio",
+    "command": "uvx",
+    "args": [
+      "mcp-proxy-for-aws-cli@latest",
+      "https://aws-mcp.us-east-1.api.aws/mcp",
+      "--metadata",
+      "INSTALL_SOURCE=aws-cli"
+    ]
+  },
+  "context7": { "type": "http", "url": "https://mcp.context7.com/mcp" },
+  "drawio": { "type": "stdio", "command": "npx", "args": ["@drawio/mcp"] },
+  "notion": { "type": "http", "url": "https://mcp.notion.com/mcp" }
+}
