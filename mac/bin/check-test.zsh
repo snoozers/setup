@@ -131,7 +131,7 @@ broken "git のリポジトリではない" 'rm -r agent-skills/.git' '~/agent-s
 broken "MCP" 'echo "{}" > .claude.json' 'MCP がありません: aws-mcp、context7、drawio、notion' "$P" 0
 broken "GitHub の MCP" 'jq ".mcpServers.gh = {url: \"https://api.githubcopilot.com/mcp\", x: \"dummy-value\"}" .claude.json > c; mv c .claude.json' 'GitHub の MCP（gh）' "claude mcp remove --scope user gh" 1
 hides "GitHub の MCP: 値を表示しない" dummy-value
-broken "1 つのフォルダーだけの GitHub の MCP" 'jq ".projects[\"$HOME_DIR/app\"].mcpServers.github = {}" .claude.json > c; mv c .claude.json' '~/app だけで使う GitHub の MCP（github）' "cd ~/app && claude mcp remove --scope local github" 1
+broken "1 つのフォルダーだけの GitHub の MCP" 'mkdir "my app"; jq ".projects[\"$HOME_DIR/my app\"].mcpServers.github = {}" .claude.json > c; mv c .claude.json' '~/my app だけで使う GitHub の MCP（github）' "/my\\ app && claude mcp remove --scope local github" 1
 broken "壊れた ~/.claude.json" 'echo "{" > .claude.json' '~/.claude.json を読めない' "claude を起動" 1
 broken "git の認証" 'grep -v username= .gitconfig > g; mv g .gitconfig' 'git の認証が gh につながっていません' "$P" 0
 broken "clone がない" 'rm -r external-brain' '~/external-brain がありません' "$P" 0
@@ -142,6 +142,9 @@ new_private_home
 jq '.mcpServers.serena = {command: "uvx", args: ["--from", "git+https://github.com/example/serena"]}' "$HOME_DIR/.claude.json" > "$ROOT/c"
 mv "$ROOT/c" "$HOME_DIR/.claude.json"; check private
 exits "GitHub から入れただけの MCP は、問題にしない" 0
+jq '.projects["/nowhere"].mcpServers.github = {}' "$HOME_DIR/.claude.json" > "$ROOT/c"
+mv "$ROOT/c" "$HOME_DIR/.claude.json"; check private
+exits "もうないフォルダーに登録した MCP は、問題にしない" 0
 EXTRA_ENV=(GIT_DIR=/nowhere GIT_WORK_TREE=/nowhere); check private; EXTRA_ENV=()
 exits "呼び出し元の GIT_DIR に影響されない" 0
 next_is "呼び出し元の GIT_DIR に影響されない" "まだ古い Mac を初期化しないで"
@@ -192,10 +195,15 @@ next_is "入っているのに設定がない" "make install"
 rmdir "$ROOT/apps/Raycast.app"
 
 echo "make install がまだなら、入っているとは言わない"
-new_private_home; EXTRA_ENV=(FAKE_INSTALLED=5); check private
-next_is "private で 5 件だけ" "make install"
-hides "private で 5 件だけ" '✔ 段階 3'
+new_private_home; EXTRA_ENV=(FAKE_MISSING=claude-code); check private
+shows "claude を別の方法で入れたら、入っていると見る" '共通のツール   入っています'
+EXTRA_ENV=(FAKE_INSTALLED=1); check private
+next_is "private で 1 件だけ" "make install"
+hides "private で 1 件だけ" '✔ 段階 3'
+EXTRA_ENV=(FAKE_INSTALLED=5); check private
+next_is "private で 5 件だけ選んだ" "まだ古い Mac を初期化しないで"
 new_ready_home few; FAKE_GH=none; check work
+shows "work で 5 件だけ選んだ" '✔ 段階 3'
 hides "work で 5 件だけ選んだ" '✖'
 EXTRA_ENV=(FAKE_INSTALLED=1); check work; EXTRA_ENV=()
 next_is "work で 1 件だけ" "make install"
@@ -212,6 +220,9 @@ FAKE_GH=none; new_ready_home work
 fake_repo setup https://github.com/snoozers/setup.git
 fake_repo company https://github.com/snoozers-corp/app.git
 fake_repo Documents https://github.com/snoozers/sample.git
+printf '[submodule "x"]\n\turl = https://github.com/snoozers/sample.git\n' >> "$HOME_DIR/company/.git/config"
+fake_repo Documents/inner https://github.com/snoozers/sample.git
+ln -s Documents/inner "$HOME_DIR/to-documents"
 mkdir -p "$HOME_DIR/plain"; BEFORE="$(snapshot)"; check work
 exits "混入なし" 0
 shows "混入なし" '✔ 私用の設定は見つかりませんでした'
@@ -265,6 +276,7 @@ mixed "私用のリポジトリ" 'fake_repo sample git@github.com:Snoozers/sampl
 mixed "AI 用アカウントのリポジトリ" 'fake_repo sample https://github.com/snoozers-agent/setup.git' '~/sample は私用のリポジトリ'
 mixed "origin ではない push 先" 'fake_repo sample https://github.com/snoozers/sample upstream' '~/sample は私用のリポジトリ'
 mixed "リンクで置いたリポジトリ" 'fake_repo .real https://github.com/snoozers/sample.git; ln -s .real sample' '~/sample は私用のリポジトリ'
+mixed "中を見られないフォルダー" 'mkdir closed; chmod 000 closed' '~/closed の中を見られません'
 mixed "push 先を読めない" 'mkdir -p odd/.git' '~/odd の push 先を読めません'
 
 echo ""

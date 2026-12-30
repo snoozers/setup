@@ -110,7 +110,8 @@ has_private_remote() {
     [[ "$git_dir" == /* ]] || git_dir="$1/$git_dir"
     # URL にトークンが書かれていることもあるので、表示しない
     [ -r "$git_dir/config" ] || return 2
-    urls="$(sed -nE 's/^[[:space:]]*(push)?url[[:space:]]*=[[:space:]]*//p' "$git_dir/config")" || return 2
+    # submodule の url は、このリポジトリの push 先ではない
+    urls="$(sed -nE '/^[[:space:]]*\[remote /,/^[[:space:]]*\[/s/^[[:space:]]*(push)?url[[:space:]]*=[[:space:]]*//p' "$git_dir/config")" || return 2
     for url in ${(f)urls}; do
         [[ "${url:l}" == *[:/]($HUMAN_LOGIN|$AI_LOGIN)/* ]] || continue
         repo="${${${url%/}:t}%.git}"
@@ -165,6 +166,11 @@ check_mixed() {
     # macOS が許可を求めるフォルダーは見ない（最後に知らせる）
     for dir in "$HOME"/*(N-/); do
         [[ "${dir:t}" == ($~SKIP_DIRS|external-brain) ]] && continue
+        [[ "${dir:A}/" == "${HOME:A}"/($~SKIP_DIRS)/* ]] && continue
+        if [ ! -r "$dir" ] || [ ! -x "$dir" ]; then
+            add 0 unknown "~/${dir:t} の中を見られません" "ls -ld ~/${dir:t} で持ち主と権限を見て、読めるようにする。要らなければ消す"
+            continue
+        fi
         [ -e "$dir/.git" ] || [ -L "$dir/.git" ] || continue
         has_private_remote "$dir"
         case $? in
@@ -213,6 +219,8 @@ check_packages() {
     for pkg in ${(f)"$(jq -r '(.formula.packages[], .cask.groups[][]) | .name' "$PACKAGES_JSON")"}; do
         grep -qxF -- "$pkg" <<< "$installed" || has_app "$pkg" || missing+=("$pkg")
     done
+    # Homebrew を使わずに入れた claude もある
+    has claude && missing=(${missing:#claude-code})
     local -i total=$(jq '[.formula.packages[], .cask.groups[][]] | length' "$PACKAGES_JSON")
     local -i found=$(( total - $#missing ))
     (( found < total )) && TOOLS_TEXT="$total 件中 $found 件"
@@ -233,9 +241,8 @@ check_packages() {
                 || add 3 todo "$pkg の設定ファイル（$target）がリンクされていません" "make install"
         done
     if (( $#missing )); then
-        # 数個なら自分で外したと見る。ほとんどないなら、make install がまだ
-        # （会社の PC では少しだけ選ぶことがあるので、1 つ以下のときだけ）
-        if (( found <= 1 )) || { [ "$PROFILE" = private ] && (( found * 2 < total )) }; then
+        # 少しだけ選んで入れることもあるので、ほぼ何もない（jq と claude だけなど）ときに、make install がまだと見る
+        if (( found <= 2 )); then
             add 3 todo "共通のツールが $total 件中 $found 件しか入っていません" "make install（選んで入れるなら make install-interactive）"
         fi
         add 3 note "Homebrew で入っていないもの: ${(j:、:)missing}（自分で外したか、別の方法で入れたなら、このままで問題ありません）"
@@ -336,9 +343,9 @@ check_github_mcp() {
         | while IFS=$'\t' read -r name dir; do
             if [ -z "$dir" ]; then
                 add 4 bad "Claude Code に GitHub の MCP（$name）があります。gh とは別の認証で動きます" "claude mcp remove --scope user $name"
-            else
+            elif [ -d "$dir" ]; then  # フォルダーを消したあとに残った登録は、使われない
                 add 4 bad "${dir/#$HOME/~} だけで使う GitHub の MCP（$name）があります。gh とは別の認証で動きます" \
-                    "cd ${dir/#$HOME/~} && claude mcp remove --scope local $name"
+                    "cd ${(q)dir} && claude mcp remove --scope local $name"
             fi
         done
 }
@@ -457,7 +464,7 @@ else
     for name in GH_TOKEN GITHUB_TOKEN GITHUB_PAT; do
         printenv "$name" >/dev/null && echo "・ 環境変数 $name があります（値は表示しません）。私用のトークンなら、設定しているファイルから消してください"
     done
-    echo "・ 見たもの: GitHub の認証、コミットの作者、シェルの設定、cmux-state、ホーム直下のリポジトリ、~/workspace/private"
+    echo "・ 見たもの: GitHub の認証、コミットの作者（ホームでの設定）、シェルの設定、cmux-state、ホーム直下のリポジトリ（push 先で判定）、~/workspace/private"
     echo "・ 見ていないもの: ${SKIP_DIRS//|/、} の中、ブラウザ、Apple Account、Claude のサインイン"
     if ! claude_json_readable; then
         echo "・ ~/.claude.json を読めないので、Claude Code の MCP は確かめていません"
