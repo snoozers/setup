@@ -20,6 +20,9 @@ export SKIP_UPDATE             := false
 export CATEGORY                :=
 export INTERACTIVE             := false
 
+# 依存も一緒に入れるときの Homebrew の確認（y/n）を出さない
+export HOMEBREW_NO_ASK         := 1
+
 # 擬似ターゲット（タスクターゲット）の宣言
 .PHONY: all \
 	help \
@@ -28,6 +31,7 @@ export INTERACTIVE             := false
 	dry-run \
 	install-formula \
 	install-cask \
+	install-test \
 	test \
 	update \
 	show-install-logs \
@@ -52,6 +56,7 @@ help: ##ヘルプ表示
 	@echo ""
 	@echo "\033[1;32m🧪 テストと確認:\033[0m"
 	@echo "  \033[36mmake test\033[0m                 実行可否をチェック"
+	@echo "  \033[36mmake install-test\033[0m         インストール処理のテスト（この PC は変えない）"
 	@echo ""
 	@echo "\033[1;32m🔧 メンテナンス:\033[0m"
 	@echo "  \033[36mmake update\033[0m               ツールの更新"
@@ -85,6 +90,9 @@ install-cask: ##Homebrew Caskのみインストール
 
 update: ##開発ツールの更新
 	@$(SHELL) $(SETUP_DIR)/bin/update.zsh
+
+install-test: ##インストール処理を、仮の HOME と偽の brew でテスト
+	@$(SHELL) $(SETUP_DIR)/bin/install-test.zsh
 
 test: ##コマンドの実行可否をチェック
 	@${SHELL} $(SETUP_DIR)/bin/test.zsh
