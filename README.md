@@ -85,6 +85,17 @@ GitHub へのログインが要るところで止まり、すること（`gh aut
 
 人のアカウントの認証や、`GH_TOKEN` などの環境変数があるときは、私用の設定を入れずに止まります。
 
+### いまの状態と、次にやること
+
+```bash
+make check PROFILE=private  # 私用の PC
+make check PROFILE=work     # 会社の PC
+```
+
+この PC の状態を見て、次にやることを 1 つ表示します。何も変更しません。進み具合を保存せず、毎回いまの状態から判定するので、どこで中断しても同じように使えます。私用の PC では、人の認証や `GH_TOKEN` などの環境変数を、ほかより先に知らせます。
+
+会社の PC では、私用の設定（GitHub の認証、コミットの作者、私用のリポジトリなど）が混ざっていないかを調べます。調べた範囲と、見ていないものも表示します。
+
 ### 古い Mac を手放す前の点検
 
 ```bash
@@ -101,7 +112,7 @@ make old-check
 make test
 ```
 
-`make install-test` は、インストール処理そのもののテストです。仮の HOME と偽の `brew` を使うので、この PC には何も入りません。`make profile-test` は私用の設定を、`make old-check-test` は古い Mac の点検を、同じ方法でテストします。`make old-check-git-test` は、一時フォルダーに本物のリポジトリを作って、push 済みかの判定をテストします。
+`make install-test` は、インストール処理そのもののテストです。仮の HOME と偽の `brew` を使うので、この PC には何も入りません。`make profile-test` は私用の設定を、`make check-test` は状態の確認を、`make old-check-test` は古い Mac の点検を、同じ方法でテストします。`make old-check-git-test` は、一時フォルダーに本物のリポジトリを作って、push 済みかの判定をテストします。
 
 ### ログの確認
 
@@ -135,7 +146,11 @@ mac/
 │   ├── test.zsh            # テストスクリプト
 │   ├── install-test.zsh    # インストール処理のテスト
 │   ├── profile.zsh         # 私用の PC の設定スクリプト
+│   ├── profile-common.zsh  # 私用の設定と状態の確認で使う共通の判定
 │   ├── profile-test.zsh    # 私用の設定のテスト
+│   ├── profile-test-common.zsh # 上と下のテストの土台
+│   ├── check.zsh           # 状態の確認スクリプト
+│   ├── check-test.zsh      # 状態の確認のテスト
 │   ├── old-check.zsh       # 古い Mac の点検スクリプト
 │   ├── old-check-test.zsh  # 古い Mac の点検のテスト
 │   ├── old-check-git-test.zsh # push 済みかの判定のテスト
