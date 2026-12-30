@@ -12,7 +12,10 @@ ROOT="$(mktemp -d)" || exit 1
 trap 'command rm -rf "$ROOT"' EXIT
 declare -i PASSED=0 FAILED=0
 
-export HOME="$ROOT/home" GIT_CONFIG_NOSYSTEM=1
+# 呼び出し元の git の指定を引き継ぐと、本物のリポジトリに触れる恐れがある
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
+unset GIT_CONFIG_GLOBAL GIT_CONFIG_SYSTEM GIT_CONFIG_COUNT GIT_CONFIG_PARAMETERS GIT_TEMPLATE_DIR XDG_CONFIG_HOME
+export HOME="$ROOT/home" GIT_CONFIG_NOSYSTEM=1 OLD_CHECK_ALLOW_LOCAL=1
 export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.invalid
 export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.invalid
 mkdir -p "$HOME" "$ROOT/bin"
@@ -22,7 +25,7 @@ commit() { git -C "$1" commit -q --allow-empty -m "$2" }
 # push 先（bare）と、そこから clone したリポジトリを作る。引数: 名前
 new_repo() {
     git init -q --bare -b main "$ROOT/remote/$1.git"
-    git clone -q "$ROOT/remote/$1.git" "$HOME/$1" 2>/dev/null
+    git clone -q "$ROOT/remote/$1.git" "$HOME/$1" 2>/dev/null || { echo "clone できません: $1"; exit 1; }
     commit "$HOME/$1" first
     git -C "$HOME/$1" push -q origin HEAD:main
 }
@@ -34,7 +37,7 @@ expect() {
     after="$(find "$HOME" -type f -exec shasum {} + | sort)"
     if [ "$before" != "$after" ]; then
         echo "  ✖ $3（リポジトリが変わった）"; FAILED+=1
-    elif { [ -n "$2" ] && grep -qF -- "$2" <<< "$out" } || { [ -z "$2" ] && grep -qF '見つかりませんでした' <<< "$out" }; then
+    elif { [ -n "$2" ] && grep -qF -- "$2" <<< "$out" } || { [ -z "$2" ] && grep -qF '見つかりませんでした（リポジトリ 1 個）' <<< "$out" }; then
         echo "  ✔ $3"; PASSED+=1
     else
         echo "  ✖ $3"; FAILED+=1; echo "$out" | sed 's/^/      /'
@@ -61,6 +64,17 @@ expect deleted "push していないコミット 1 件" "GitHub で消えたブ�
 
 new_repo detached; git -C "$HOME/detached" worktree add -q --detach "$HOME/detached-wt"; commit "$HOME/detached-wt" lost
 expect detached "push していないコミット 1 件" "ブランチのない worktree のコミットを出す"
+
+new_repo tagged; git -C "$HOME/tagged" tag -a v1 -m v1
+expect tagged "push していない tag 1 件" "push していない tag を出す"
+new_repo tag-pushed; git -C "$HOME/tag-pushed" tag -a v1 -m v1; git -C "$HOME/tag-pushed" push -q origin v1
+expect tag-pushed "" "push 済みの tag は出さない"
+
+new_repo lib; new_repo parent
+git -C "$HOME/parent" -c protocol.file.allow=always submodule --quiet add "$ROOT/remote/lib.git" sub
+commit "$HOME/parent" submodule; git -C "$HOME/parent" push -q origin HEAD:main
+command rm -rf "$HOME/lib"; commit "$HOME/parent/sub" lost
+expect parent "~/parent/sub" "submodule の中の push していないコミットを出す"
 
 git init -q -b main "$HOME/empty-repo"; touch "$HOME/empty-repo/a"
 expect empty-repo "push 先がありません" "コミットも push 先もないリポジトリを出す"
