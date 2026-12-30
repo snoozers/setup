@@ -38,6 +38,9 @@ export PROFILE_ORIGIN          := $(origin PROFILE)
 	profile \
 	profile-dry-run \
 	profile-test \
+	old-check \
+	old-check-test \
+	old-check-git-test \
 	install-test \
 	test \
 	update \
@@ -64,6 +67,9 @@ help: ##ヘルプ表示
 	@echo "\033[1;32m👤 私用の PC だけの設定（PROFILE=private か PROFILE=work を付ける）:\033[0m"
 	@echo "  \033[36mmake profile\033[0m              私用の設定を入れる（work では何も入れない）"
 	@echo "  \033[36mmake profile-dry-run\033[0m      予定だけを表示"
+	@echo ""
+	@echo "\033[1;32m📤 古い Mac を手放す前に:\033[0m"
+	@echo "  \033[36mmake old-check\033[0m            この Mac にしかないものを探す（何も変えない）"
 	@echo ""
 	@echo "\033[1;32m🧪 テストと確認:\033[0m"
 	@echo "  \033[36mmake test\033[0m                 実行可否をチェック"
@@ -108,6 +114,15 @@ profile: ##私用の設定を入れる（PROFILE=private|work が必須）
 
 profile-dry-run: ##私用の設定の予定だけを表示（PROFILE=private|work が必須）
 	@DRY_RUN=true $(SHELL) $(SETUP_DIR)/bin/profile.zsh
+
+old-check: ##この Mac にしかないものを探す（何も変えない）
+	@$(SHELL) $(SETUP_DIR)/bin/old-check.zsh
+
+old-check-test: ##old-check を、仮の HOME と偽の git でテスト
+	@$(SHELL) $(SETUP_DIR)/bin/old-check-test.zsh
+
+old-check-git-test: ##old-check を、一時フォルダーに作る本物のリポジトリでテスト
+	@$(SHELL) $(SETUP_DIR)/bin/old-check-git-test.zsh
 
 profile-test: ##私用の設定を、仮の HOME と偽のコマンドでテスト
 	@$(SHELL) $(SETUP_DIR)/bin/profile-test.zsh
