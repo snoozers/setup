@@ -30,6 +30,9 @@ CLAUDE_JSON="$HOME/.claude.json"
 GH_HOSTS="${GH_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/gh}/hosts.yml"
 CHECK="make check PROFILE=$PROFILE"
 MAKE_PROFILE="make profile PROFILE=private"
+# 会社の PC では、入れてよいものだけを選ぶ
+MAKE_INSTALL="make install"
+[ "$PROFILE" = work ] && MAKE_INSTALL="make install-interactive（要るものだけを選ぶ）"
 AUTHOR_NAME="$(sed -n 's/^[[:space:]]*name = //p' "$PRIVATE_DIR/gitconfig")"
 AUTHOR_EMAIL="$(sed -n 's/^[[:space:]]*email = //p' "$PRIVATE_DIR/gitconfig")"
 
@@ -205,7 +208,7 @@ check_packages() {
         if [ -x "$BREW_BIN" ]; then
             add 3 todo "Homebrew が、このターミナルから使えません" "eval \"\$($BREW_BIN shellenv zsh)\" を打つ"
         else
-            add 3 todo "Homebrew が入っていません" "手順書の段階 3 のとおりに Homebrew を入れる"
+            add 3 todo "Homebrew が入っていません" "docs/pc-migration.md の段階 3 のとおりに Homebrew を入れる"
         fi
         return
     fi
@@ -238,12 +241,12 @@ check_packages() {
     jq -r '(.formula.packages[], .cask.groups[][]) | .name as $n | .configs[]? | [$n, .source, .target] | @tsv' "$PACKAGES_JSON" \
         | while IFS=$'\t' read -r pkg source target; do
             (( $missing[(Ie)$pkg] )) || is_link_to "${target/#\~/$HOME}" "$SETUP_DIR/$source" \
-                || add 3 todo "$pkg の設定ファイル（$target）がリンクされていません" "make install"
+                || add 3 todo "$pkg の設定ファイル（$target）がリンクされていません" "$MAKE_INSTALL"
         done
     if (( $#missing )); then
         # 少しだけ選んで入れることもあるので、ほぼ何もない（jq と claude だけなど）ときに、make install がまだと見る
         if (( found <= 2 )); then
-            add 3 todo "共通のツールが $total 件中 $found 件しか入っていません" "make install（選んで入れるなら make install-interactive）"
+            add 3 todo "共通のツールが $total 件中 $found 件しか入っていません" "$MAKE_INSTALL"
         fi
         add 3 note "Homebrew で入っていないもの: ${(j:、:)missing}（自分で外したか、別の方法で入れたなら、このままで問題ありません）"
     fi
@@ -269,7 +272,8 @@ check_dotfiles() {
             missing+=("~/.claude/settings.json")
         fi
     fi
-    [ -d "$HOME/.oh-my-zsh" ] || missing+=("~/.oh-my-zsh")
+    # 途中で止まると、中身のないフォルダーだけが残る
+    [ -f "$HOME/.oh-my-zsh/oh-my-zsh.sh" ] || missing+=("~/.oh-my-zsh")
     if (( $#missing )); then
         add 3 todo "dotfiles の設定が入っていません: ${(j:、:)missing}" "bash ~/dotfiles/bin/setup.sh"
     fi
@@ -416,7 +420,7 @@ show_next() {
         return
     done
     if [ "$PROFILE" = private ]; then
-        echo "→ 次: 移行の Issue のチェック欄の残りを進める。まだ古い Mac を初期化しないでください"
+        echo "→ 次: 移行の Issue のチェック欄の残りを進める。まだ古い Mac を初期化しないでください（docs/pc-migration.md の段階 7）"
     else
         echo "終わりです。コミットの作者と認証は、会社の決まりに沿って設定してください"
     fi
@@ -437,7 +441,7 @@ if ! has jq; then
     if has brew; then
         echo "→ 次: brew install jq のあと、もう一度 $CHECK"
     else
-        echo "→ 次: 手順書の段階 3 のとおりに Homebrew を入れ、brew install jq のあと、もう一度 $CHECK"
+        echo "→ 次: docs/pc-migration.md の段階 3 のとおりに Homebrew を入れ、brew install jq のあと、もう一度 $CHECK"
     fi
     exit 1
 fi

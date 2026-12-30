@@ -2,6 +2,9 @@
 
 <img width="2000" alt="logo" src="https://user-images.githubusercontent.com/49787185/128835360-5d75746a-a123-49bb-bcb2-5c77a61821e0.png">
 
+> **新しい Mac を使い始める・途中から再開する** → [PC の移行](docs/pc-migration.md)
+> すでに clone してあるなら `cd ~/setup/mac && make check PROFILE=private`（会社の PC は `PROFILE=work`）
+
 ## 概要
 
 macOS用の開発環境セットアップ自動化スクリプトです。
@@ -68,9 +71,10 @@ make install-cask
 私用の PC だけに入れる設定は、`make install` に含めず、別のコマンドに分けています。`PROFILE` をコマンドラインで指定しなければ、何も変えずに止まります。会社の PC では実行する必要がなく、`PROFILE=work` を付けても何も入りません。
 
 ```bash
-make profile-dry-run PROFILE=private  # 予定だけを表示
-make profile PROFILE=private          # 設定する
+make profile PROFILE=private
 ```
+
+先に予定だけを見るときは、`make profile-dry-run PROFILE=private` を打ちます。
 
 GitHub へのログインが要るところで止まり、すること（`gh auth login`）を表示します。終わったら同じコマンドをもう一度実行すると、続きから進みます。何度実行しても同じ結果になります。
 
@@ -88,9 +92,10 @@ GitHub へのログインが要るところで止まり、すること（`gh aut
 ### いまの状態と、次にやること
 
 ```bash
-make check PROFILE=private  # 私用の PC
-make check PROFILE=work     # 会社の PC
+make check PROFILE=private
 ```
+
+会社の PC では、`make check PROFILE=work` を打ちます。
 
 この PC の状態を見て、次にやることを 1 つ表示します。何も変更しません。進み具合を保存せず、毎回いまの状態から判定するので、どこで中断しても同じように使えます。私用の PC では、人の認証や `GH_TOKEN` などの環境変数を、ほかより先に知らせます。
 
@@ -368,7 +373,7 @@ Cask は以下のカテゴリに分類されています：
 ## 必要要件
 
 ### システム要件
-- macOS 10.15以降
+- Apple シリコンの Mac と、[Homebrew が対応する macOS](https://docs.brew.sh/Installation)
 - インターネット接続
 - 管理者権限
 
@@ -381,7 +386,7 @@ Cask は以下のカテゴリに分類されています：
   ```bash
   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
   ```
-- [jq](https://stedolan.github.io/jq/): コマンドラインJSONプロセッサー
+- [jq](https://jqlang.org/): コマンドラインJSONプロセッサー。最近の macOS には入っています。`jq --version` が失敗するときだけ入れます
   ```bash
   brew install jq
   ```

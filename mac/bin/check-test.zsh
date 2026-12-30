@@ -30,6 +30,7 @@ new_ready_home() {
     new_home "$1"
     local file source target
     mkdir -p "$HOME_DIR/.oh-my-zsh"
+    touch "$HOME_DIR/.oh-my-zsh/oh-my-zsh.sh"
     for file in .zshrc .zshenv .zprofile .vimrc; do
         ln -s "$HOME_DIR/dotfiles/$file" "$HOME_DIR/$file"
     done
@@ -124,7 +125,7 @@ broken "cmux-state" 'rm .claude/skills/cmux-state' 'cmux-state' "$P" 0
 broken "cmux-state がない古い dotfiles" 'rm -r dotfiles/claude/cmux-state' '~/dotfiles に claude/cmux-state がありません' "git -C ~/dotfiles pull" 0
 broken "settings.json" 'rm .claude/settings.json' '~/.claude/settings.json' "bash ~/dotfiles/bin/setup.sh" 0
 broken "別の場所への settings.json" 'ln -sf /nowhere .claude/settings.json' 'dotfiles ではない場所へのリンク' "rm ~/.claude/settings.json" 0
-broken "oh-my-zsh" 'rmdir .oh-my-zsh' '~/.oh-my-zsh' "bash ~/dotfiles/bin/setup.sh" 0
+broken "途中で止まった oh-my-zsh" 'rm .oh-my-zsh/oh-my-zsh.sh' '~/.oh-my-zsh' "bash ~/dotfiles/bin/setup.sh" 0
 broken "コミッターの上書き" 'printf "[committer]\n\tname = other\n" >> .gitconfig' '上書きされています' ".gitconfig の [user]" 1
 broken "リポジトリの中での作者の上書き" 'echo "other <a@example.com> 0 +0000" > external-brain/.git/fake-ident' '~/external-brain の中で' "external-brain/.git/config" 1
 broken "git のリポジトリではない" 'rm -r agent-skills/.git' '~/agent-skills は、clone が途中' "中を見て" 1
@@ -206,7 +207,9 @@ new_ready_home few; FAKE_GH=none; check work
 shows "work で 5 件だけ選んだ" '✔ 段階 3'
 hides "work で 5 件だけ選んだ" '✖'
 EXTRA_ENV=(FAKE_INSTALLED=1); check work; EXTRA_ENV=()
-next_is "work で 1 件だけ" "make install"
+next_is "work で 1 件だけ" "make install-interactive"
+command rm "$HOME_DIR/.config/cmux/cmux.json"; mkdir -p "$ROOT/apps/cmux.app"; check work; rmdir "$ROOT/apps/cmux.app"
+next_is "work で cmux の設定がない" "make install-interactive"
 
 echo "Homebrew がまだ使えない PC でも動く"
 new_home bare; command rm "$ROOT/path/brew"
