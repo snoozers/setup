@@ -83,7 +83,7 @@ GitHub へのログインが要るところで止まり、すること（`gh aut
 | cmux の入力待ち表示 | `~/.claude/skills/cmux-state` |
 | `external-brain` と `agent-skills` の clone、skill のリンク | `~/external-brain`、`~/agent-skills` |
 
-人のアカウントの認証や、`GH_TOKEN` などの環境変数があるときは、何も入れずに止まります。
+人のアカウントの認証や、`GH_TOKEN` などの環境変数があるときは、私用の設定を入れずに止まります。
 
 ### テスト実行
 

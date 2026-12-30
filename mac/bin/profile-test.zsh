@@ -37,7 +37,7 @@ jq --arg n "$5" --argjson v "$6" '.mcpServers[$n] = $v' "$HOME/.claude.json" > "
     && mv "$HOME/.claude.json.tmp" "$HOME/.claude.json"
 STUB
 
-    # FAKE_GH: none（未ログイン）/ agent / human / both（使用中は AI 用）/ other / expired / offline
+    # FAKE_GH: none（未ログイン）/ agent / human / both（使用中は AI 用）/ other / expired / offline / broken（読めない）
     cat > "$STUBS/gh" <<'STUB'
 #!/bin/bash
 account() { echo "{\"state\":\"$1\",\"active\":$2,\"login\":\"$3\",\"error\":\"$4\"}"; }
@@ -45,6 +45,7 @@ case "$1 $2" in
     "auth status")
         case "$FAKE_GH" in
             none) echo '{"hosts":{}}'; exit ;;
+            broken) echo 'unknown flag: --json' >&2; exit 1 ;;
             agent) a="$(account success true snoozers-agent)" ;;
             human) a="$(account success true snoozers)" ;;
             both) a="$(account success true snoozers-agent),$(account success false snoozers)" ;;
@@ -61,8 +62,15 @@ case "$1 $2" in
         [ "$FAKE_CLONE_FAIL" = "$3" ] && exit 1
         mkdir -p "$4/.git" && touch "$4/.git/fake-ok"
         if [ "$3" = snoozers/agent-skills ]; then
-            mkdir -p "$4/sample"
-            echo 'echo "setup.sh" >> "$CALLS"; mkdir -p ~/.claude/skills; ln -sfn ~/agent-skills/sample ~/.claude/skills/sample' > "$4/setup.sh"
+            mkdir -p "$4/sample" "$4/second"
+            touch "$4"/{sample,second}/SKILL.md
+            cat > "$4/setup.sh" <<'SETUP'
+echo "setup.sh" >> "$CALLS"
+mkdir -p ~/.claude/skills
+ln -sfn ~/agent-skills/sample ~/.claude/skills/sample
+[ -z "$FAKE_SETUP_FAIL" ] || exit 1
+ln -sfn ~/agent-skills/second ~/.claude/skills/second
+SETUP
         fi ;;
     *) exit 1 ;;
 esac
@@ -95,8 +103,8 @@ case "$pkg" in
 #!/bin/bash
 echo "fnm $*" >> "$CALLS"
 case "$1" in
-    default) [ -f "$HOME/node" ] ;;
-    install) touch "$HOME/node" ;;
+    default) mkdir -p "$HOME/.local/share/fnm/aliases"; [ -e "$HOME/.local/share/fnm/aliases/default" ] ;;
+    install) mkdir -p "$HOME/.local/share/fnm/aliases"; touch "$HOME/.local/share/fnm/aliases/default" ;;
     env) echo 'export FNM_READY=1' ;;
 esac
 FNM
@@ -208,20 +216,39 @@ assert_untouched "3 回目" "$BEFORE"
 echo "人の認証やトークンがあれば、何も入れずに止まる"
 new_home danger; BEFORE="$(snapshot)"
 mkdir -p "$HOME_DIR/bin"; ln -s "$STUBS/gh" "$HOME_DIR/bin/gh"; BEFORE="$(snapshot)"
-for FAKE_GH in human both; do
+for FAKE_GH in human both broken; do
     run_make profile PROFILE=private
     assert "gh が $FAKE_GH: 失敗にする" test $RC -ne 0
     assert_untouched "gh が $FAKE_GH" "$BEFORE"
     last_line_is_next "gh が $FAKE_GH"
 done
-FAKE_GH=agent EXTRA_ENV=(GH_TOKEN=dummy-value); run_make profile PROFILE=private; EXTRA_ENV=()
-assert "GH_TOKEN: 失敗にする" test $RC -ne 0
-assert_untouched "GH_TOKEN" "$BEFORE"
-hides "トークンの値を表示しない" dummy-value
+FAKE_GH=agent
+for name in GH_TOKEN GITHUB_TOKEN GITHUB_PAT; do
+    EXTRA_ENV=($name=dummy-value); run_make profile PROFILE=private; EXTRA_ENV=()
+    assert "$name: 失敗にする" test $RC -ne 0
+    assert_untouched "$name" "$BEFORE"
+    hides "$name: 値を表示しない" dummy-value
+done
 printf '\n[credential]\n\thelper = "!f() { echo username=snoozers; echo password=dummy-password; }; f"\n' >> "$HOME_DIR/.gitconfig"
 BEFORE="$(snapshot)"; run_make profile PROFILE=private
 assert "git が snoozers: 失敗にする" test $RC -ne 0
 assert_untouched "git が snoozers" "$BEFORE"
+
+echo "gh がない PC に人のログインが残っていれば、gh を入れたところで止まる"
+for FAKE_GH in human both; do
+    new_home "late-$FAKE_GH"
+    run_make profile PROFILE=private
+    assert "$FAKE_GH: 失敗にする" test $RC -ne 0
+    refute "$FAKE_GH: 登録・clone をしない" grep -qE 'clone|add-json|setup-git|setup.sh' "$CALLS"
+    refute "$FAKE_GH: ~/.gitconfig を変えない" grep -q include "$HOME_DIR/.gitconfig"
+done
+
+echo "fnm を使ったことがない PC でも、dry-run は何も変えない"
+FAKE_GH=none; new_home fnm
+env -i HOME="$HOME_DIR" PATH=/usr/bin:/bin CALLS="$CALLS" STUBS="$STUBS" "$STUBS/brew" install fnm
+BEFORE="$(snapshot)"; run_make profile-dry-run PROFILE=private
+assert_untouched "fnm だけある" "$BEFORE"
+shows "Node.js の予定を出す" '予定: Node.js'
 
 echo "GitHub の状態が違えば、clone しない"
 for FAKE_GH in other offline expired; do
@@ -245,6 +272,10 @@ refute "clone できなければ setup.sh を動かさない" grep -qx 'setup.sh
 last_line_is_next "一部が失敗"
 run_make profile PROFILE=private
 assert "もう一度実行すると、残りが入る" test $RC -eq 0 -a -L "$HOME_DIR/.claude/skills/sample"
+command rm "$HOME_DIR/.claude/skills/second"; EXTRA_ENV=(FAKE_SETUP_FAIL=1); run_make profile PROFILE=private; EXTRA_ENV=()
+assert "setup.sh が途中で失敗したら、失敗にする" test $RC -ne 0
+run_make profile PROFILE=private
+assert "次の実行で、残りの skill もリンクする" test $RC -eq 0 -a -L "$HOME_DIR/.claude/skills/second"
 command rm "$HOME_DIR/external-brain/.git/fake-ok"; run_make profile PROFILE=private
 assert "途中で切れた clone は失敗にする" test $RC -ne 0
 assert "途中で切れた clone を消さない" test -d "$HOME_DIR/external-brain/.git"

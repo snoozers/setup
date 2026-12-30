@@ -81,22 +81,27 @@ require_profile() {
     exit 2
 }
 
+# gh のログインの状態を GH_JSON に読み込む。読めなければ空にする（「未ログイン」と混ぜない）
+load_gh() {
+    GH_JSON='{"hosts":{}}'
+    has gh || return 0
+    GH_JSON="$(gh auth status --json hosts 2>/dev/null | jq -ce 'select(.hosts | type == "object")' 2>/dev/null)"
+}
+
 # gh の状態: none（未ログイン）/ ok / expired（入り直しが要る）/ unknown（調べられない）
 gh_state() {
-    has gh || { echo none; return }
-    gh auth status --json hosts 2>/dev/null | jq -r '
+    [ -n "$GH_JSON" ] || { echo unknown; return }
+    jq -r '
         [.hosts["github.com"][]? | select(.active)][0] as $a
         | if $a == null then "none"
           elif $a.state == "success" then "ok"
           elif ($a.error // "" | test("401")) then "expired"
-          else "unknown" end' 2>/dev/null || echo unknown
+          else "unknown" end' <<< "$GH_JSON"
 }
 
 # gh に保存されているアカウント。引数に active を渡すと、使用中のものだけ
 gh_logins() {
-    has gh || return
-    gh auth status --json hosts 2>/dev/null \
-        | jq -r --arg only "$1" '.hosts["github.com"][]? | select($only == "" or .active) | .login' 2>/dev/null
+    jq -r --arg only "$1" '.hosts["github.com"][]? | select($only == "" or .active) | .login' <<< "$GH_JSON"
 }
 
 # git が github.com で使うアカウント名（パスワードの行は捨てる）
@@ -106,25 +111,43 @@ git_login() {
         | sed -n 's/^username=//p'
 }
 
-# 人の認証があると、AI が承認やマージをできてしまう。何かを入れる前に止める
+# 人の認証があると、AI が承認やマージをできてしまう。私用の設定を入れる前に止める
 check_danger() {
     local name
     for name in GH_TOKEN GITHUB_TOKEN GITHUB_PAT; do
         if printenv "$name" >/dev/null; then
-            echo "✖ 環境変数 $name があります（値は表示しません）。何も入れずに止めました"
+            echo "✖ 環境変数 $name があります（値は表示しません）。私用の設定を入れずに止めました"
             echo "  AI が、このトークンの権限で動いてしまいます"
             stop "~/.zshrc_local などから $name の行を消し、新しいターミナルで make profile PROFILE=private"
         fi
     done
+    load_gh || true
+    if [ -z "$GH_JSON" ]; then
+        echo "✖ gh のログインの状態を読めません。私用の設定を入れずに止めました"
+        stop "brew upgrade gh で gh を新しくして、もう一度 make profile PROFILE=private"
+    fi
     if gh_logins | grep -qxF "$HUMAN_LOGIN"; then
-        echo "✖ gh に人のアカウント（$HUMAN_LOGIN）があります。何も入れずに止めました"
+        echo "✖ gh に人のアカウント（$HUMAN_LOGIN）があります。私用の設定を入れずに止めました"
         echo "  この PC に人の認証を置くと、AI が承認やマージをできてしまいます"
         stop "gh auth logout --hostname github.com --user $HUMAN_LOGIN のあと、もう一度 make profile PROFILE=private"
     fi
     if [ "$(git_login)" = "$HUMAN_LOGIN" ]; then
-        echo "✖ git が人のアカウント（$HUMAN_LOGIN）を使っています。何も入れずに止めました"
+        echo "✖ git が人のアカウント（$HUMAN_LOGIN）を使っています。私用の設定を入れずに止めました"
         stop "キーチェーンアクセスで github.com の項目を消し、もう一度 make profile PROFILE=private"
     fi
+}
+
+# Node.js の既定の版があるか。fnm default は初めて使うときにフォルダーを作るので、dry-run ではファイルを見る
+has_node() {
+    if [ "$DRY_RUN" != true ]; then
+        fnm default >/dev/null 2>&1
+        return
+    fi
+    local dir
+    for dir in "$FNM_DIR" "${XDG_DATA_HOME:-$HOME/.local/share}/fnm" "$HOME/Library/Application Support/fnm" "$HOME/.fnm"; do
+        [ -n "$dir" ] && [ -e "$dir/aliases/default" ] && return
+    done
+    return 1
 }
 
 setup_tools() {
@@ -134,7 +157,7 @@ setup_tools() {
         cmd=${tool%%:*} pkg=${tool#*:}
         has "$cmd" || run "brew install $pkg" brew install --quiet "$pkg"
     done
-    if has fnm && ! fnm default >/dev/null 2>&1; then
+    if has fnm && ! has_node; then
         run "Node.js（fnm install --lts）" fnm install --lts
     elif ! has fnm && [ "$DRY_RUN" = true ]; then
         echo "  [DRY-RUN] 予定: Node.js（fnm install --lts）"
@@ -249,14 +272,18 @@ clone_repo() {
     fi
 }
 
-# 自作の skill のリンク。済んでいれば setup.sh を動かさない
+# 自作の skill のリンク。すべて済んでいれば setup.sh を動かさない
 # （あとから変わったスクリプトが、ふだんの make profile で動くのを防ぐ）
 setup_skills() {
-    local -a linked=("$HOME"/.claude/skills/*(N@))
-    local target
-    for target in $linked; do
-        [[ "$(readlink "$target")" == "$SKILLS_DIR"/* ]] && { ok "自作の skill"; return }
+    local -a skills=("$SKILLS_DIR"/*/SKILL.md(N:h))
+    local skill missing=""
+    for skill in $skills; do
+        [ "$(readlink "$HOME/.claude/skills/${skill:t}")" = "$skill" ] || missing=1
     done
+    if (( $#skills )) && [ -z "$missing" ]; then
+        ok "自作の skill"
+        return
+    fi
     if [ "$DRY_RUN" = true ]; then
         echo "  [DRY-RUN] 予定: ~/agent-skills/setup.sh で skill をリンク"
         return
@@ -283,7 +310,10 @@ if ! has jq || ! has brew; then
 fi
 
 check_danger
+had_gh=$(has gh && echo 1)
 setup_tools
+# いま gh を入れたなら、前の PC から引き継いだログインが見えるようになるので、もう一度確かめる
+[ -n "$had_gh" ] || check_danger
 setup_git
 setup_shell
 setup_mcp
