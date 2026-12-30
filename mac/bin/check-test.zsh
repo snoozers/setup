@@ -40,16 +40,24 @@ new_ready_home() {
             mkdir -p "${target:h}" && ln -s "$SETUP_DIR/$source" "$target"
         done
 }
-# さらに make profile まで終わった HOME を作る
+# さらに make profile まで終わった HOME を作る（1 回だけ作り、あとは同じ場所に戻す）
 new_private_home() {
-    new_ready_home "$1"
-    FAKE_GH=agent; run_make profile PROFILE=private
-    ln -s /usr/bin/true "$HOME_DIR/bin/npx"
+    FAKE_GH=agent
+    if [ ! -d "$ROOT/private-home" ]; then
+        new_ready_home private
+        run_make profile PROFILE=private
+        ln -s /usr/bin/true "$HOME_DIR/bin/npx"
+        cp -a "$HOME_DIR" "$ROOT/private-home"
+        return
+    fi
+    HOME_DIR="$ROOT/home-private"
+    command rm -rf "$HOME_DIR"
+    cp -a "$ROOT/private-home" "$HOME_DIR"
 }
-# push 先を決めた偽のリポジトリを作る。引数1: フォルダー名、引数2: push 先
+# push 先を決めた偽のリポジトリを作る。引数1: フォルダー名、引数2: push 先、引数3: push 先の名前
 fake_repo() {
     mkdir -p "$HOME_DIR/$1/.git"
-    echo "$2" > "$HOME_DIR/$1/.git/fake-url"
+    printf '[remote "%s"]\n\turl = %s\n' "${3:-origin}" "$2" > "$HOME_DIR/$1/.git/config"
 }
 
 make_stubs
@@ -87,7 +95,7 @@ shows "未ログイン" 'GitHub にログインしていません'
 next_is "未ログイン" "ログインのしかたを案内します"
 
 echo "make profile が終わっていれば、すべて済みになる"
-new_private_home done; BEFORE="$(snapshot)"; check private
+new_private_home; BEFORE="$(snapshot)"; check private
 exits "すべて済み" 0
 for stage in 2 3 4; do shows "段階 $stage が済み" "✔ 段階 $stage"; done
 hides "問題がない" '✖'
@@ -98,7 +106,7 @@ hides "パスワードを表示しない" dummy-password
 echo "段階 4 の 1 つが欠けても見つける"
 # 引数1: 説明、引数2: 仮の HOME で動かして欠けさせるコマンド、引数3: 表示、引数4: 次の一手、引数5: 終了コード
 broken() {
-    new_private_home "broken-$PASSED"
+    new_private_home
     (cd "$HOME_DIR" && eval "$2")
     check private
     shows "$1" "$3"
@@ -113,17 +121,33 @@ broken "git の設定" 'grep -v private/gitconfig .gitconfig > g; mv g .gitconfi
 broken "作者の上書き" 'printf "[user]\n\tname = other\n" >> .gitconfig' '上書きされています' ".gitconfig の [user]" 1
 broken "シェルの設定" ': > .zshrc_local' '私用のシェルの設定' "$P" 0
 broken "cmux-state" 'rm .claude/skills/cmux-state' 'cmux-state' "$P" 0
+broken "cmux-state がない古い dotfiles" 'rm -r dotfiles/claude/cmux-state' '~/dotfiles に claude/cmux-state がありません' "git -C ~/dotfiles pull" 0
+broken "settings.json" 'rm .claude/settings.json' '~/.claude/settings.json' "bash ~/dotfiles/bin/setup.sh" 0
+broken "別の場所への settings.json" 'ln -sf /nowhere .claude/settings.json' 'dotfiles ではない場所へのリンク' "rm ~/.claude/settings.json" 0
+broken "oh-my-zsh" 'rmdir .oh-my-zsh' '~/.oh-my-zsh' "bash ~/dotfiles/bin/setup.sh" 0
+broken "コミッターの上書き" 'printf "[committer]\n\tname = other\n" >> .gitconfig' '上書きされています' ".gitconfig の [user]" 1
+broken "リポジトリの中での作者の上書き" 'echo "other <a@example.com> 0 +0000" > external-brain/.git/fake-ident' '~/external-brain の中で' "external-brain/.git/config" 1
+broken "git のリポジトリではない" 'rm -r agent-skills/.git' '~/agent-skills は、clone が途中' "中を見て" 1
 broken "MCP" 'echo "{}" > .claude.json' 'MCP がありません: aws-mcp、context7、drawio、notion' "$P" 0
 broken "GitHub の MCP" 'jq ".mcpServers.gh = {url: \"https://api.githubcopilot.com/mcp\", x: \"dummy-value\"}" .claude.json > c; mv c .claude.json' 'GitHub の MCP（gh）' "claude mcp remove --scope user gh" 1
 hides "GitHub の MCP: 値を表示しない" dummy-value
+broken "1 つのフォルダーだけの GitHub の MCP" 'jq ".projects[\"$HOME_DIR/app\"].mcpServers.github = {}" .claude.json > c; mv c .claude.json' '~/app だけで使う GitHub の MCP（github）' "cd ~/app && claude mcp remove --scope local github" 1
 broken "壊れた ~/.claude.json" 'echo "{" > .claude.json' '~/.claude.json を読めない' "claude を起動" 1
 broken "git の認証" 'grep -v username= .gitconfig > g; mv g .gitconfig' 'git の認証が gh につながっていません' "$P" 0
 broken "clone がない" 'rm -r external-brain' '~/external-brain がありません' "$P" 0
 broken "途中で切れた clone" 'rm external-brain/.git/fake-ok' 'clone が途中で止まったか' "中を見て" 1
 broken "一部の skill" 'rm .claude/skills/second' '自作の skill がリンクされていません' "$P" 0
 
+new_private_home
+jq '.mcpServers.serena = {command: "uvx", args: ["--from", "git+https://github.com/example/serena"]}' "$HOME_DIR/.claude.json" > "$ROOT/c"
+mv "$ROOT/c" "$HOME_DIR/.claude.json"; check private
+exits "GitHub から入れただけの MCP は、問題にしない" 0
+EXTRA_ENV=(GIT_DIR=/nowhere GIT_WORK_TREE=/nowhere); check private; EXTRA_ENV=()
+exits "呼び出し元の GIT_DIR に影響されない" 0
+next_is "呼び出し元の GIT_DIR に影響されない" "まだ古い Mac を初期化しないで"
+
 echo "危険があれば、段階より先に出す"
-new_private_home danger; FAKE_FILEVAULT=off
+new_private_home; FAKE_FILEVAULT=off
 for name in GH_TOKEN GITHUB_TOKEN GITHUB_PAT; do
     EXTRA_ENV=($name=dummy-value); check private; EXTRA_ENV=()
     exits "$name" 1
@@ -143,7 +167,7 @@ exits "git が人のアカウント" 1
 shows "git が人のアカウント" 'キーチェーンアクセス'
 
 echo "調べられないときは、済みとも未ログインとも言わない"
-new_private_home unknown
+new_private_home
 for FAKE_GH in broken offline; do
     check private
     exits "gh が $FAKE_GH" 1
@@ -160,10 +184,21 @@ echo "入っていないアプリは、補足にとどめる"
 EXTRA_ENV=(FAKE_MISSING=raycast); command rm "$HOME_DIR/.config/raycast/scripts/toggle-cmux.sh"; check private
 exits "raycast がない" 0
 shows "raycast がない" 'Homebrew で入っていないもの: raycast'
+hides "raycast がない: 全部入っているとは言わない" '共通のツール   入っています'
 next_is "raycast がない" "まだ古い Mac を初期化しないで"
 mkdir -p "$ROOT/apps/Raycast.app"; check private; EXTRA_ENV=()
 hides "Homebrew 以外で入れたものは、入っていると見る" '入っていないもの'
 next_is "入っているのに設定がない" "make install"
+rmdir "$ROOT/apps/Raycast.app"
+
+echo "make install がまだなら、入っているとは言わない"
+new_private_home; EXTRA_ENV=(FAKE_INSTALLED=5); check private
+next_is "private で 5 件だけ" "make install"
+hides "private で 5 件だけ" '✔ 段階 3'
+new_ready_home few; FAKE_GH=none; check work
+hides "work で 5 件だけ選んだ" '✖'
+EXTRA_ENV=(FAKE_INSTALLED=1); check work; EXTRA_ENV=()
+next_is "work で 1 件だけ" "make install"
 
 echo "Homebrew がまだ使えない PC でも動く"
 new_home bare; command rm "$ROOT/path/brew"
@@ -176,6 +211,7 @@ echo "会社の PC で、混ざっていなければ終わりと言う"
 FAKE_GH=none; new_ready_home work
 fake_repo setup https://github.com/snoozers/setup.git
 fake_repo company https://github.com/snoozers-corp/app.git
+fake_repo Documents https://github.com/snoozers/sample.git
 mkdir -p "$HOME_DIR/plain"; BEFORE="$(snapshot)"; check work
 exits "混入なし" 0
 shows "混入なし" '✔ 私用の設定は見つかりませんでした'
@@ -183,9 +219,15 @@ shows "終わりと言う" '終わりです'
 hides "段階 4 と 5 を出さない" '段階 4'
 hides "次の一手を出さない" '→'
 assert_untouched "work" "$BEFORE"
+shows "見ていない場所を知らせる" 'Documents'
+EXTRA_ENV=(GH_TOKEN=dummy-value); check work; EXTRA_ENV=()
+shows "GH_TOKEN を補足で出す" '環境変数 GH_TOKEN があります'
+hides "GH_TOKEN の値を表示しない" dummy-value
 jq '.mcpServers.notion = {}' "$HOME_DIR/.claude.json" > "$ROOT/c"; mv "$ROOT/c" "$HOME_DIR/.claude.json"; check work
 exits "MCP は不合格にしない" 0
 shows "MCP は補足で出す" 'Claude Code の MCP: notion'
+mv "$HOME_DIR/.claude.json" "$ROOT/c"; echo '{' > "$HOME_DIR/.claude.json"; check work
+shows "~/.claude.json を読めないと知らせる" 'MCP は確かめていません'; mv "$ROOT/c" "$HOME_DIR/.claude.json"
 FAKE_FILEVAULT=off; check work; next_is "work で FileVault がオフ" "FileVault をオンにする"; FAKE_FILEVAULT=on
 
 echo "会社の PC に混ざった私用の設定を、1 つずつ見つける"
@@ -206,13 +248,23 @@ FAKE_GH=human; mixed "gh の人のアカウント" "$GH_BIN" 'gh に私用のア
 FAKE_GH=broken; mixed "gh を読めない" "$GH_BIN" 'gh のログインの状態を読めません'
 FAKE_GH=none
 mixed "git の認証" 'printf "\n[credential]\n\thelper = \"!f() { echo username=snoozers-agent; echo password=x; }; f\"\n" >> .gitconfig' 'git が私用のアカウント'
+mixed "git の人のアカウント" 'printf "\n[credential]\n\thelper = \"!f() { echo username=snoozers; echo password=x; }; f\"\n" >> .gitconfig' 'git が私用のアカウント（snoozers）'
+mixed "gh がなく、gh の設定だけある" 'mkdir -p .config/gh; echo x > .config/gh/hosts.yml' 'gh を使えないので'
+mixed "書き方を誤った ~/.gitconfig" 'printf "\n[broken\n" >> .gitconfig' 'git の設定を読めません'
+mixed "読めない ~/.zshrc_local" 'chmod 000 .zshrc_local' '~/.zshrc_local を読めません'
 mixed "git の設定の読み込み" 'printf "\n[include]\n\tpath = %s/private/gitconfig\n" "$SETUP_DIR" >> .gitconfig' '私用の git の設定を読み込んでいます'
 mixed "コミットの作者" 'printf "\n[user]\n\tname = snoozers\n\temail = a@example.com\n" >> .gitconfig' 'コミットの作者が私用のもの'
+mixed "作者のアドレスだけ" 'printf "\n[user]\n\tname = other\n\temail = %s\n" "$(sed -n "s/.*email = //p" "$SETUP_DIR/private/gitconfig")" >> .gitconfig' 'コミットの作者が私用のもの'
+mixed "settings.private.json" 'echo "claude --settings ~/dotfiles/claude/settings.private.json" >> .zshrc_local' '私用のシェルの設定'
 mixed "シェルの設定" 'echo "source \"/x/private/zshrc_local.zsh\"" >> .zshrc_local' '私用のシェルの設定'
 mixed "cmux-state" 'mkdir -p .claude/skills; ln -s /nowhere .claude/skills/cmux-state' 'cmux-state'
 mixed "external-brain" 'mkdir external-brain' '~/external-brain があります'
+mixed "external-brain へのリンク" 'ln -s /nowhere external-brain' '~/external-brain があります'
 mixed "workspace/private" 'mkdir -p workspace/private' '~/workspace/private があります'
 mixed "私用のリポジトリ" 'fake_repo sample git@github.com:Snoozers/sample.git' '~/sample は私用のリポジトリ'
+mixed "AI 用アカウントのリポジトリ" 'fake_repo sample https://github.com/snoozers-agent/setup.git' '~/sample は私用のリポジトリ'
+mixed "origin ではない push 先" 'fake_repo sample https://github.com/snoozers/sample upstream' '~/sample は私用のリポジトリ'
+mixed "リンクで置いたリポジトリ" 'fake_repo .real https://github.com/snoozers/sample.git; ln -s .real sample' '~/sample は私用のリポジトリ'
 mixed "push 先を読めない" 'mkdir -p odd/.git' '~/odd の push 先を読めません'
 
 echo ""

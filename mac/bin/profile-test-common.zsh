@@ -78,9 +78,15 @@ STUB
 #!/bin/bash
 if [ "$1" = -C ] && [ -d "$2/.git" ]; then
     case "$3" in
-        rev-parse) [ -f "$2/.git/fake-ok" ]; exit ;;
+        rev-parse)
+            [ -z "$GIT_DIR" ] || exit 128
+            if [ "$4" = --git-common-dir ]; then
+                [ ! -f "$2/.git/config" ] || { echo .git; exit; }
+            else
+                [ -f "$2/.git/fake-ok" ]; exit
+            fi ;;
+        var) [ ! -f "$2/.git/fake-ident" ] || { cat "$2/.git/fake-ident"; exit; } ;;
         log) echo "abc1234 2026-01-01"; exit ;;
-        ls-remote) cat "$2/.git/fake-url" 2>/dev/null; exit ;;
     esac
 fi
 exec /usr/bin/git "$@"
@@ -92,7 +98,7 @@ STUB
 echo "brew $* ask=$HOMEBREW_NO_ASK" >> "$CALLS"
 if [ "$1" = list ]; then
     [ -z "$FAKE_BREW_LIST_FAIL" ] || exit 1
-    jq -r '(.formula.packages[], .cask.groups[][]) | .name' "$PACKAGES_JSON" | grep -vxF "${FAKE_MISSING:-なし}"
+    jq -r '(.formula.packages[], .cask.groups[][]) | .name' "$PACKAGES_JSON" | grep -vxF "${FAKE_MISSING:-なし}" | head -n "${FAKE_INSTALLED:-99}"
     exit
 fi
 pkg="${@: -1}"
@@ -164,5 +170,3 @@ assert_untouched() {
     assert "$1: HOME が 1 つも変わらない" test "$2" = "$(snapshot)"
     refute "$1: インストール・登録・clone をしない" grep -qE 'install|clone|add-json|setup-git|setup.sh' "$CALLS"
 }
-
-make_stubs

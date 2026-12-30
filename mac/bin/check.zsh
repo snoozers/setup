@@ -19,14 +19,15 @@ source "$SETUP_DIR/bin/profile-common.zsh"
 BREW_BIN="${BREW_BIN:-/opt/homebrew/bin/brew}"
 APPS_DIR="${APPS_DIR:-/Applications}"
 
-# 呼び出し元の git の指定を引き継がない。gh と brew に、更新の確認をさせない
+# 呼び出し元の git の指定を引き継がない。gh と brew に、更新の確認や利用状況の記録をさせない
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR
-export GIT_OPTIONAL_LOCKS=0 GH_NO_UPDATE_NOTIFIER=1 HOMEBREW_NO_AUTO_UPDATE=1
+export GIT_OPTIONAL_LOCKS=0 GH_NO_UPDATE_NOTIFIER=1 GH_TELEMETRY=false HOMEBREW_NO_AUTO_UPDATE=1
 
 # 会社の PC で、私用のリポジトリを探さない場所（macOS が許可を求めるため）
 SKIP_DIRS='Applications|Desktop|Documents|Downloads|Library|Movies|Music|Pictures|Public'
 
 CLAUDE_JSON="$HOME/.claude.json"
+GH_HOSTS="${GH_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/gh}/hosts.yml"
 CHECK="make check PROFILE=$PROFILE"
 MAKE_PROFILE="make profile PROFILE=private"
 AUTHOR_NAME="$(sed -n 's/^[[:space:]]*name = //p' "$PRIVATE_DIR/gitconfig")"
@@ -60,7 +61,23 @@ has_mcp() {
     [ -e "$CLAUDE_JSON" ] && jq -e --arg n "$1" '.mcpServers[$n]' "$CLAUDE_JSON" >/dev/null 2>&1
 }
 
+# ファイルに、正規表現に合う行があるか（読めるかは check_readable が見る）
+has_match() {
+    [ -e "$2" ] && grep -qE -- "$1" "$2" 2>/dev/null
+}
+
 # --- 段階 0: 先に直すもの -------------------------------------------------
+
+# 設定を読めないと、あとの判定が「該当なし」と区別できない
+check_readable() {
+    local file
+    for file in "$HOME/.gitconfig" "$HOME/.zshrc_local"; do
+        [ ! -e "$file" ] || [ -r "$file" ] \
+            || add 0 unknown "~/${file:t} を読めません" "ls -l ~/${file:t} で持ち主と権限を見て、読めるようにする"
+    done
+    GIT_EDITOR=: git -C "$HOME" var GIT_EDITOR >/dev/null 2>&1 \
+        || add 0 unknown "git の設定を読めません（書き方の誤りなど）" "git -C ~ var GIT_EDITOR で出るエラーを直す"
+}
 
 check_danger() {
     local name
@@ -80,27 +97,59 @@ check_danger() {
     fi
 }
 
+is_private_login() {
+    [[ "$1" == ($AI_LOGIN|$HUMAN_LOGIN) ]]
+}
+
+# push 先のどれかの持ち主が、私用のアカウントか（公開で、会社の PC でも使う 2 つを除く）
+# 戻り値: 0=私用 / 1=私用ではない / 2=調べられない
+has_private_remote() {
+    local git_dir url urls repo
+    # 上のフォルダーのリポジトリを、このフォルダーのものと間違えない
+    git_dir="$(GIT_CEILING_DIRECTORIES="${1:h}" git -C "$1" rev-parse --git-common-dir 2>/dev/null)" || return 2
+    [[ "$git_dir" == /* ]] || git_dir="$1/$git_dir"
+    # URL にトークンが書かれていることもあるので、表示しない
+    [ -r "$git_dir/config" ] || return 2
+    urls="$(sed -nE 's/^[[:space:]]*(push)?url[[:space:]]*=[[:space:]]*//p' "$git_dir/config")" || return 2
+    for url in ${(f)urls}; do
+        [[ "${url:l}" == *[:/]($HUMAN_LOGIN|$AI_LOGIN)/* ]] || continue
+        repo="${${${url%/}:t}%.git}"
+        [[ "${url:l}" == *[:/]$HUMAN_LOGIN/* && "${repo:l}" == (setup|dotfiles) ]] || return 0
+    done
+    return 1
+}
+
 # 会社の PC に、私用の設定が混ざっていないか
 check_mixed() {
-    local login dir url repo
+    local login dir
+    local decide="会社の PC に置いてよいものか確かめ、要らなければ消す"
     if [ -z "$GH_JSON" ]; then
         add 0 unknown "gh のログインの状態を読めません" "brew upgrade gh で gh を新しくする"
+    elif ! has gh && [ -e "$GH_HOSTS" ]; then
+        add 0 unknown "gh の設定（${GH_HOSTS/#$HOME/~}）がありますが、gh を使えないので、だれのログインか分かりません" \
+            "gh を使うなら、使えるようにする（Homebrew が使えないなら eval \"\$($BREW_BIN shellenv zsh)\"）。使わないなら、このファイルを消す"
     else
         for login in ${(f)"$(gh_logins)"}; do
-            [[ "$login" == ($AI_LOGIN|$HUMAN_LOGIN) ]] || continue
-            add 0 bad "gh に私用のアカウント（$login）があります" "gh auth logout --hostname github.com --user $login"
+            is_private_login "$login" || continue
+            if printenv GH_TOKEN >/dev/null || printenv GITHUB_TOKEN >/dev/null; then
+                add 0 bad "gh が私用のアカウント（$login）を使っています。環境変数のトークンのこともあります" \
+                    "~/.zshrc_local などから GH_TOKEN と GITHUB_TOKEN の行を消して新しいターミナルを開き、まだ残れば gh auth logout --hostname github.com --user $login"
+            else
+                add 0 bad "gh に私用のアカウント（$login）があります" "gh auth logout --hostname github.com --user $login"
+            fi
         done
     fi
-    if [[ "$GIT_LOGIN" == ($AI_LOGIN|$HUMAN_LOGIN) ]]; then
+    if is_private_login "$GIT_LOGIN"; then
         add 0 bad "git が私用のアカウント（$GIT_LOGIN）を使っています" "キーチェーンアクセスで github.com の項目を消す"
     fi
 
-    if grep -qE '^[^#;]*private/gitconfig' "$HOME/.gitconfig" 2>/dev/null; then
+    if has_match '^[^#;]*private/gitconfig' "$HOME/.gitconfig"; then
         add 0 bad "~/.gitconfig が、私用の git の設定を読み込んでいます" "~/.gitconfig から private/gitconfig の行を消す"
     elif [[ "$(git_ident "$HOME" GIT_AUTHOR_IDENT)$(git_ident "$HOME" GIT_COMMITTER_IDENT)" == *("$AUTHOR_NAME <"|"$AUTHOR_EMAIL")* ]]; then
-        add 0 bad "コミットの作者が私用のものです" "~/.gitconfig の [user] を、会社のものに直す"
+        add 0 bad "コミットの作者が私用のものです" \
+            "git config --show-origin user.name と user.email で書いてあるファイルを見て、会社のものに直す。環境変数 GIT_AUTHOR_*・GIT_COMMITTER_* があれば消す"
     fi
-    if grep -qE '^[^#]*(private/zshrc_local\.zsh|settings\.private\.json)' "$HOME/.zshrc_local" 2>/dev/null; then
+    if has_match '^[^#]*(private/zshrc_local\.zsh|settings\.private\.json)' "$HOME/.zshrc_local"; then
         add 0 bad "~/.zshrc_local が、私用のシェルの設定を読み込んでいます" \
             "~/.zshrc_local から private/zshrc_local.zsh と settings.private.json の行を消す"
     fi
@@ -108,27 +157,21 @@ check_mixed() {
         add 0 bad "~/.claude/skills/cmux-state（私用のプラグイン）があります" "~/.claude/skills/cmux-state を消す"
     fi
 
-    # macOS が許可を求めるフォルダーは見ない（最後に知らせる）
-    for dir in "$HOME"/*(N/); do
-        [[ "${dir:t}" == ($~SKIP_DIRS) ]] && continue
-        if [[ "$dir" == "$HOME/external-brain" ]]; then
-            add 0 bad "~/${dir:t} があります" "会社の PC に置いてよいものか確かめ、要らなければ消す"
-            continue
+    for dir in external-brain workspace/private; do
+        if [ -e "$HOME/$dir" ] || [ -L "$HOME/$dir" ]; then
+            add 0 bad "~/$dir があります" "$decide"
         fi
-        [ -e "$dir/.git" ] || continue
-        if ! url="$(git -C "$dir" ls-remote --get-url origin 2>/dev/null)"; then
-            add 0 unknown "~/${dir:t} の push 先を読めません" "~/${dir:t} で git status を実行し、原因を直す"
-            continue
-        fi
-        # push 先の持ち主が私用のアカウントか（公開で、会社の PC でも使う 2 つを除く）
-        [[ "${url:l}" == *[:/]$HUMAN_LOGIN/* ]] || continue
-        repo="${${url:t}%.git}"
-        [[ "${repo:l}" == (setup|dotfiles) ]] \
-            || add 0 bad "~/${dir:t} は私用のリポジトリです" "会社の PC に置いてよいものか確かめ、要らなければ消す"
     done
-    if [ -e "$HOME/workspace/private" ]; then
-        add 0 bad "~/workspace/private があります" "会社の PC に置いてよいものか確かめ、要らなければ消す"
-    fi
+    # macOS が許可を求めるフォルダーは見ない（最後に知らせる）
+    for dir in "$HOME"/*(N-/); do
+        [[ "${dir:t}" == ($~SKIP_DIRS|external-brain) ]] && continue
+        [ -e "$dir/.git" ] || [ -L "$dir/.git" ] || continue
+        has_private_remote "$dir"
+        case $? in
+            0) add 0 bad "~/${dir:t} は私用のリポジトリです" "$decide" ;;
+            2) add 0 unknown "~/${dir:t} の push 先を読めません" "~/${dir:t} で git status を実行し、原因を直す。要らなければ消す" ;;
+        esac
+    done
 }
 
 # --- 段階 2: 初期設定 -----------------------------------------------------
@@ -150,6 +193,7 @@ has_app() {
     (( $#found ))
 }
 
+TOOLS_TEXT="入っています"
 check_packages() {
     if ! has brew; then
         if [ -x "$BREW_BIN" ]; then
@@ -169,6 +213,9 @@ check_packages() {
     for pkg in ${(f)"$(jq -r '(.formula.packages[], .cask.groups[][]) | .name' "$PACKAGES_JSON")"}; do
         grep -qxF -- "$pkg" <<< "$installed" || has_app "$pkg" || missing+=("$pkg")
     done
+    local -i total=$(jq '[.formula.packages[], .cask.groups[][]] | length' "$PACKAGES_JSON")
+    local -i found=$(( total - $#missing ))
+    (( found < total )) && TOOLS_TEXT="$total 件中 $found 件"
     # 会社では Claude Code を使えないことがある
     if has claude; then
         :
@@ -186,6 +233,11 @@ check_packages() {
                 || add 3 todo "$pkg の設定ファイル（$target）がリンクされていません" "make install"
         done
     if (( $#missing )); then
+        # 数個なら自分で外したと見る。ほとんどないなら、make install がまだ
+        # （会社の PC では少しだけ選ぶことがあるので、1 つ以下のときだけ）
+        if (( found <= 1 )) || { [ "$PROFILE" = private ] && (( found * 2 < total )) }; then
+            add 3 todo "共通のツールが $total 件中 $found 件しか入っていません" "make install（選んで入れるなら make install-interactive）"
+        fi
         add 3 note "Homebrew で入っていないもの: ${(j:、:)missing}（自分で外したか、別の方法で入れたなら、このままで問題ありません）"
     fi
 }
@@ -200,7 +252,16 @@ check_dotfiles() {
     for file in .zshrc .zshenv .zprofile .vimrc; do
         is_link_to "$HOME/$file" "$HOME/dotfiles/$file" || missing+=("~/$file")
     done
-    is_link_to "$HOME/.claude/settings.json" "$HOME/dotfiles/claude/settings.json" || missing+=("~/.claude/settings.json")
+    local settings="$HOME/.claude/settings.json"
+    if ! is_link_to "$settings" "$HOME/dotfiles/claude/settings.json"; then
+        # setup.sh は、ほかの場所へのリンクを直さない
+        if [ -L "$settings" ]; then
+            add 3 todo "~/.claude/settings.json が、dotfiles ではない場所へのリンクです" \
+                "rm ~/.claude/settings.json のあと、bash ~/dotfiles/bin/setup.sh"
+        else
+            missing+=("~/.claude/settings.json")
+        fi
+    fi
     [ -d "$HOME/.oh-my-zsh" ] || missing+=("~/.oh-my-zsh")
     if (( $#missing )); then
         add 3 todo "dotfiles の設定が入っていません: ${(j:、:)missing}" "bash ~/dotfiles/bin/setup.sh"
@@ -224,8 +285,11 @@ check_private() {
         add 4 bad "コミットの作者が、ほかの設定で上書きされています" "~/.gitconfig の [user] と、環境変数 GIT_AUTHOR_*・GIT_COMMITTER_* を消す"
     fi
     has_line "$HOME/.zshrc_local" "$ZSHRC_LINE" || add 4 todo "私用のシェルの設定が入っていません" "$MAKE_PROFILE"
-    is_link_to "$CMUX_STATE_LINK" "$CMUX_STATE_SRC" && [ -d "$CMUX_STATE_LINK/" ] \
-        || add 4 todo "cmux の入力待ち表示（cmux-state）が入っていません" "$MAKE_PROFILE"
+    if [ ! -d "$CMUX_STATE_SRC" ]; then
+        add 4 todo "~/dotfiles に claude/cmux-state がありません" "git -C ~/dotfiles pull で dotfiles を新しくする"
+    elif ! is_link_to "$CMUX_STATE_LINK" "$CMUX_STATE_SRC"; then
+        add 4 todo "cmux の入力待ち表示（cmux-state）が入っていません" "$MAKE_PROFILE"
+    fi
 
     if ! claude_json_readable; then
         add 4 unknown "~/.claude.json を読めないので、MCP を確かめられません" "claude を起動して、エラーが出るかを見る"
@@ -235,10 +299,7 @@ check_private() {
             has_mcp "$name" || missing+=("$name")
         done
         (( $#missing )) && add 4 todo "Claude Code の MCP がありません: ${(j:、:)missing}" "$MAKE_PROFILE"
-        # GitHub の MCP は別の認証を持つので、gh を AI 用のアカウントにしても効かない
-        [ -e "$CLAUDE_JSON" ] && for name in ${(f)"$(jq -r '.mcpServers // {} | to_entries[] | select((.key + " " + (.value | tostring)) | test("github"; "i")) | .key' "$CLAUDE_JSON")"}; do
-            add 4 bad "Claude Code に GitHub の MCP（$name）があります。gh とは別の認証で動きます" "claude mcp remove --scope user $name"
-        done
+        check_github_mcp
     fi
 
     check_github
@@ -259,6 +320,27 @@ check_private() {
     if has_node_default && ! has npx; then
         add 4 todo "npx が、このターミナルから使えません" "新しいターミナルを開く"
     fi
+}
+
+# GitHub の MCP は別の認証を持つので、gh を AI 用のアカウントにしても効かない
+# 登録は、すべてのフォルダーに効くもの（user）と、1 つのフォルダーだけのもの（local）がある
+check_github_mcp() {
+    [ -e "$CLAUDE_JSON" ] || return 0
+    local name dir
+    jq -r '
+        ({dir: "", servers: .mcpServers}, (.projects // {} | to_entries[] | {dir: .key, servers: .value.mcpServers}))
+        | .dir as $dir | .servers // {} | to_entries[]
+        | select((.key | test("^github$|github[-_ ]?mcp|mcp[-_ ]?github"; "i"))
+            or (.value | tostring | test("githubcopilot\\.com|github-mcp-server|server-github"; "i")))
+        | [.key, $dir] | @tsv' "$CLAUDE_JSON" \
+        | while IFS=$'\t' read -r name dir; do
+            if [ -z "$dir" ]; then
+                add 4 bad "Claude Code に GitHub の MCP（$name）があります。gh とは別の認証で動きます" "claude mcp remove --scope user $name"
+            else
+                add 4 bad "${dir/#$HOME/~} だけで使う GitHub の MCP（$name）があります。gh とは別の認証で動きます" \
+                    "cd ${dir/#$HOME/~} && claude mcp remove --scope local $name"
+            fi
+        done
 }
 
 check_github() {
@@ -356,6 +438,7 @@ fi
 load_gh || true
 GIT_LOGIN="$(git_login)"
 
+check_readable
 if [ "$PROFILE" = private ]; then check_danger; else check_mixed; fi
 check_filevault
 check_packages
@@ -364,13 +447,16 @@ check_dotfiles
 
 (( $STAGES[(Ie)0] )) && show_first
 show_stage 2 "初期設定       " "FileVault オン"
-show_stage 3 "共通のツール   " "入っています"
+show_stage 3 "共通のツール   " "$TOOLS_TEXT"
 if [ "$PROFILE" = private ]; then
     show_stage 4 "私用の設定     " "入っています"
     echo "・ 段階 5 戻す           この Mac からは分かりません。移行の Issue のチェック欄を見てください"
 else
     echo ""
     (( $STAGES[(Ie)0] )) || echo "✔ 私用の設定は見つかりませんでした"
+    for name in GH_TOKEN GITHUB_TOKEN GITHUB_PAT; do
+        printenv "$name" >/dev/null && echo "・ 環境変数 $name があります（値は表示しません）。私用のトークンなら、設定しているファイルから消してください"
+    done
     echo "・ 見たもの: GitHub の認証、コミットの作者、シェルの設定、cmux-state、ホーム直下のリポジトリ、~/workspace/private"
     echo "・ 見ていないもの: ${SKIP_DIRS//|/、} の中、ブラウザ、Apple Account、Claude のサインイン"
     if ! claude_json_readable; then

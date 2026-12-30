@@ -10,6 +10,8 @@
 
 source "$SETUP_DIR/bin/profile-test-common.zsh"
 
+make_stubs
+
 echo "選ばなければ、何も入らない"
 new_home none; BEFORE="$(snapshot)"
 for args in "" "PROFILE=" "PROFILE=Private"; do
