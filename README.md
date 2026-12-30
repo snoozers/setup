@@ -85,13 +85,23 @@ GitHub へのログインが要るところで止まり、すること（`gh aut
 
 人のアカウントの認証や、`GH_TOKEN` などの環境変数があるときは、私用の設定を入れずに止まります。
 
+### 古い Mac を手放す前の点検
+
+```bash
+make old-check
+```
+
+この Mac にしかないもの（push していないコミット、stash、コミットしていない変更、git で管理していないファイルなど）と、新しい Mac で使うアカウントから読めないリポジトリを探します。何も変更しません。push 済みかは、手元の記録ではなく、いまの GitHub と比べます。
+
+書類や写真、アプリごとのデータなど、見ていないものは最後に表示します。
+
 ### テスト実行
 
 ```bash
 make test
 ```
 
-`make install-test` は、インストール処理そのもののテストです。仮の HOME と偽の `brew` を使うので、この PC には何も入りません。`make profile-test` は、私用の設定を同じ方法でテストします。
+`make install-test` は、インストール処理そのもののテストです。仮の HOME と偽の `brew` を使うので、この PC には何も入りません。`make profile-test` は私用の設定を、`make old-check-test` は古い Mac の点検を、同じ方法でテストします。`make old-check-git-test` は、一時フォルダーに本物のリポジトリを作って、push 済みかの判定をテストします。
 
 ### ログの確認
 
@@ -126,6 +136,9 @@ mac/
 │   ├── install-test.zsh    # インストール処理のテスト
 │   ├── profile.zsh         # 私用の PC の設定スクリプト
 │   ├── profile-test.zsh    # 私用の設定のテスト
+│   ├── old-check.zsh       # 古い Mac の点検スクリプト
+│   ├── old-check-test.zsh  # 古い Mac の点検のテスト
+│   ├── old-check-git-test.zsh # push 済みかの判定のテスト
 │   ├── func.zsh            # 共通関数ライブラリ
 │   └── logo.zsh            # ロゴ表示スクリプト
 ├── private/                # 私用の PC だけに入れる設定
