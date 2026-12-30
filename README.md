@@ -63,13 +63,35 @@ make install-cask
 
 詳細な構造については [brew-packages.json の構造](#brew-packagesjson-の構造) を参照してください。
 
+### 私用の PC の設定
+
+私用の PC だけに入れる設定は、`make install` に含めず、別のコマンドに分けています。`PROFILE` をコマンドラインで指定しなければ、何も変えずに止まります。会社の PC では実行する必要がなく、`PROFILE=work` を付けても何も入りません。
+
+```bash
+make profile-dry-run PROFILE=private  # 予定だけを表示
+make profile PROFILE=private          # 設定する
+```
+
+GitHub へのログインが要るところで止まり、すること（`gh auth login`）を表示します。終わったら同じコマンドをもう一度実行すると、続きから進みます。何度実行しても同じ結果になります。
+
+| 入れるもの | 場所 |
+|---|---|
+| `gh`・`awscli`・`uv`・`fnm` と Node.js | Homebrew、fnm |
+| コミットの作者、SSH の URL を HTTPS に読み替える設定 | `~/.gitconfig` から `mac/private/gitconfig` を読み込む |
+| Claude Code の私用のプラグイン設定、fnm の設定 | `~/.zshrc_local` から `mac/private/zshrc_local.zsh` を読み込む |
+| Claude Code の MCP サーバー（`mac/private/mcp.json`） | `~/.claude.json` |
+| cmux の入力待ち表示 | `~/.claude/skills/cmux-state` |
+| `external-brain` と `agent-skills` の clone、skill のリンク | `~/external-brain`、`~/agent-skills` |
+
+人のアカウントの認証や、`GH_TOKEN` などの環境変数があるときは、私用の設定を入れずに止まります。
+
 ### テスト実行
 
 ```bash
 make test
 ```
 
-`make install-test` は、インストール処理そのもののテストです。仮の HOME と偽の `brew` を使うので、この PC には何も入りません。
+`make install-test` は、インストール処理そのもののテストです。仮の HOME と偽の `brew` を使うので、この PC には何も入りません。`make profile-test` は、私用の設定を同じ方法でテストします。
 
 ### ログの確認
 
@@ -102,8 +124,11 @@ mac/
 │   ├── update.zsh          # 更新スクリプト
 │   ├── test.zsh            # テストスクリプト
 │   ├── install-test.zsh    # インストール処理のテスト
+│   ├── profile.zsh         # 私用の PC の設定スクリプト
+│   ├── profile-test.zsh    # 私用の設定のテスト
 │   ├── func.zsh            # 共通関数ライブラリ
 │   └── logo.zsh            # ロゴ表示スクリプト
+├── private/                # 私用の PC だけに入れる設定
 ├── logs/                   # ログファイル
 ├── cmux/                   # cmux設定ファイル
 │   ├── cmux.json           # アプリ設定・ショートカット
